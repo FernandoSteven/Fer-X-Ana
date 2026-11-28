@@ -186,6 +186,7 @@ async function supabaseRequest(path, options = {}) {
         }
         const error = new Error(supabaseErrorMessage(response.status, detail));
         error.status = response.status;
+        error.details = detail;
         throw error;
     }
 
@@ -379,13 +380,25 @@ async function deleteSharedPhoto(path) {
 }
 
 async function loadSharedMemories() {
-    const rows = await supabaseRequest(
-        '/rest/v1/memories?select=id,kind,title,content,song_url,image_path,created_at&order=created_at.desc&limit=200'
-    );
-    sharedMemories = Array.isArray(rows) ? rows : [];
+    let rows;
+    try {
+        rows = await supabaseRequest(
+            '/rest/v1/memories?select=id,kind,title,content,song_url,image_path,created_at,reactions&order=created_at.desc&limit=200'
+        );
+    } catch (error) {
+        if (!(error.status === 400 || error.status === 404) || !/reactions|schema cache/i.test(error.details || '')) throw error;
+        rows = await supabaseRequest(
+            '/rest/v1/memories?select=id,kind,title,content,song_url,image_path,created_at&order=created_at.desc&limit=200'
+        );
+    }
+    sharedMemories = Array.isArray(rows) ? rows.map(memory => Object.assign({ reactions: {} }, memory)) : [];
     renderMusic();
     renderDiary();
     renderDedications();
+    if (virtualHouse) {
+        if (!housePanelHasFocus()) renderVirtualHouse();
+        checkHouseMilestones();
+    }
 }
 
 let editingMemoryId = null;
@@ -786,6 +799,7 @@ function renderDiary() {
         const body = document.createElement('p');
         body.textContent = entry.content || '';
         card.append(heading, body);
+        renderDiaryReactions(entry, card);
         renderMemoryActions(entry, card);
         diaryList.append(card);
     });
@@ -828,6 +842,7 @@ if (diaryForm) {
             setStatus(diaryStatus, 'Tu recuerdo quedó guardado para los dos 🤍');
             try {
                 await loadSharedMemories();
+                await loadGardenFlowers();
             } catch {
                 setStatus(diaryStatus, 'El registro quedó guardado. Recarga la página para ver la lista actualizada 🤍');
             }
@@ -1314,6 +1329,7 @@ const petNameForm = document.getElementById('pet-name-form');
 const petFeedButton = document.getElementById('pet-feed');
 const petExerciseButton = document.getElementById('pet-exercise');
 const petSpeechBubble = document.getElementById('pet-speech-bubble');
+const petExpressionBubble = document.getElementById('pet-expression-bubble');
 const petActionEffect = document.getElementById('pet-action-effect');
 const petAnswerHistoryList = document.getElementById('pet-answer-history');
 const petAnswerHistoryStatus = document.getElementById('pet-answer-history-status');
@@ -1746,6 +1762,7 @@ function startPetActionAnimation(action) {
         petActionEffect.textContent = action === 'eating' ? '🦴' : '🐾';
         petActionEffect.hidden = false;
     }
+    setPetExpression(action === 'eating' ? 'happy' : 'excited');
     if (petSpeechBubble) {
         petSpeechBubble.textContent = action === 'eating'
             ? '¡Ñam, ñam! Gracias por cuidarme 🤍'
@@ -1767,30 +1784,36 @@ function renderPet() {
     if (!sharedPet) return;
     const today = petDayKey();
     const name = String(sharedPet.name || 'Nube');
-    const outfits = ['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar'];
+    const outfits = ['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou'];
     const outfit = outfits.includes(sharedPet.outfit) ? sharedPet.outfit : 'none';
+    const scenes = ['garden', 'beach', 'forest', 'sunset', 'clouds', 'cafe', 'flower-field'];
+    const scene = scenes.includes(sharedPet.scene) ? sharedPet.scene : 'garden';
     const figure = document.getElementById('pet-figure');
     const nameDisplay = document.getElementById('pet-name-display');
     const nameInput = document.getElementById('pet-name-input');
     const weightDisplay = document.getElementById('pet-weight');
     const foodDisplay = document.getElementById('pet-food');
     const mood = document.getElementById('pet-mood');
-    const alreadyFed = sharedPet.last_fed_on === today;
+    const fedToday = sharedPet.last_fed_on === today;
     const alreadyExercised = sharedPet.last_exercised_on === today;
     const foodCount = Math.max(0, Number(sharedPet.food_count) || 0);
     const weight = currentPetWeight(sharedPet, today);
 
-    if (figure) figure.dataset.outfit = outfit;
+    if (figure) {
+        figure.dataset.outfit = outfit;
+        figure.dataset.scene = scene;
+    }
     if (nameDisplay) nameDisplay.textContent = name;
     if (nameInput && document.activeElement !== nameInput) nameInput.value = name;
     if (weightDisplay) weightDisplay.textContent = weight.toFixed(1) + ' kg';
     if (foodDisplay) foodDisplay.textContent = foodCount + (foodCount === 1 ? ' porción' : ' porciones');
     updatePetSpeech(weight);
+    updatePetExpression(weight);
     if (!petSpeechTimer) schedulePetSpeechRefresh();
     renderDailyPetQuestionsIfChanged();
     if (petFeedButton) {
-        petFeedButton.disabled = !petControlsEnabled || petActionBusy || foodCount < 1 || alreadyFed;
-        petFeedButton.textContent = alreadyFed ? 'Ya comió hoy 🤍' : 'Dar de comer 🦴';
+        petFeedButton.disabled = !petControlsEnabled || petActionBusy || foodCount < 1;
+        petFeedButton.textContent = foodCount < 1 ? 'Sin porciones 🍖' : 'Dar de comer 🦴';
     }
     if (petExerciseButton) {
         petExerciseButton.disabled = !petControlsEnabled || petActionBusy || alreadyExercised;
@@ -1799,10 +1822,14 @@ function renderPet() {
     if (mood) {
         if (daysBetweenPetDates(sharedPet.last_fed_on, today) >= 2) {
             mood.textContent = 'Tiene mucha hambre; completar una pregunta le dará comida 🥺';
-        } else if (alreadyFed) {
-            mood.textContent = 'Está feliz y con la pancita llena 🤍';
+        } else if (weight > 20) {
+            mood.textContent = 'Aviso cariñoso: está un poquito rellenito; un paseo suave le sentaría bien 🤍';
+        } else if (weight < 3) {
+            mood.textContent = 'Aviso cariñoso: está más delgadito; denle mucho amor y cuídenlo con ternura 🤍';
         } else if (foodCount > 0) {
-            mood.textContent = '¡Ya tiene comida! Regálenle una porción 🦴';
+            mood.textContent = '¡Tiene porciones! Puede comer todas las que quieran darle 🦴';
+        } else if (fedToday) {
+            mood.textContent = 'Está feliz y descansando; cuando tengan porciones puede comer otra vez 🤍';
         } else {
             mood.textContent = 'Está esperando que contesten juntitos ✨';
         }
@@ -1810,14 +1837,18 @@ function renderPet() {
     document.querySelectorAll('[data-pet-outfit]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.petOutfit === outfit));
     });
+    document.querySelectorAll('[data-pet-scene]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.petScene === scene));
+    });
 }
 
 async function loadPetState() {
     const rows = await supabaseRequest(
-        '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit&id=eq.1&limit=1'
+        '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene&id=eq.1&limit=1'
     );
     sharedPet = Array.isArray(rows) ? rows[0] || null : null;
     renderPet();
+    if (virtualHouse) checkHouseMilestones();
 }
 
 function formatPetHistoryDate(value) {
@@ -1925,6 +1956,10 @@ async function savePetChanges(changes, successMessage) {
     });
     sharedPet = Object.assign({}, sharedPet, changes);
     renderPet();
+    if (virtualHouse) {
+        renderVirtualHouse();
+        checkHouseMilestones();
+    }
     setStatus(petStatus, successMessage);
 }
 
@@ -1961,6 +1996,20 @@ document.querySelectorAll('[data-pet-outfit]').forEach(button => {
             setStatus(petStatus, error.message || 'No se pudo guardar la ropita.');
         } finally {
             document.querySelectorAll('[data-pet-outfit]').forEach(item => { item.disabled = false; });
+        }
+    });
+});
+
+document.querySelectorAll('[data-pet-scene]').forEach(button => {
+    button.addEventListener('click', async () => {
+        if (!sharedPet || !supabaseReady) return;
+        document.querySelectorAll('[data-pet-scene]').forEach(item => { item.disabled = true; });
+        try {
+            await savePetChanges({ scene: button.dataset.petScene }, '¡Nuevo escenario guardado para los dos! ✨');
+        } catch (error) {
+            setStatus(petStatus, error.message || 'No se pudo guardar el escenario.');
+        } finally {
+            document.querySelectorAll('[data-pet-scene]').forEach(item => { item.disabled = false; });
         }
     });
 });
@@ -2048,7 +2097,7 @@ if (petFeedButton) {
         if (!sharedPet || !supabaseReady || petActionBusy) return;
         const today = petDayKey();
         const foodCount = Math.max(0, Number(sharedPet.food_count) || 0);
-        if (foodCount < 1 || sharedPet.last_fed_on === today) {
+        if (foodCount < 1) {
             renderPet();
             return;
         }
@@ -2141,7 +2190,7 @@ async function initializeGallery() {
 
 function setPetControlsEnabled(enabled) {
     petControlsEnabled = enabled;
-    document.querySelectorAll('#pet-name-input, #pet-name-form button, [data-pet-outfit]').forEach(control => {
+    document.querySelectorAll('#pet-name-input, #pet-name-form button, [data-pet-outfit], [data-pet-scene]').forEach(control => {
         control.disabled = !enabled;
     });
     if (petDailyQuestionsContainer) {
@@ -2176,13 +2225,641 @@ async function initializePet() {
     }
 }
 
+
+// --- REACCIONES, SONIDOS, JARDÍN Y CASA COMPARTIDOS ---
+const diaryReactionChoices = ['🤍', '🥰', '😂', '🥺', '🌷'];
+
+function renderDiaryReactions(entry, card) {
+    const reactions = entry.reactions && typeof entry.reactions === 'object' ? entry.reactions : {};
+    const bar = document.createElement('div');
+    bar.className = 'diary-reactions';
+    bar.setAttribute('aria-label', 'Reacciones al recuerdo');
+    diaryReactionChoices.forEach(emoji => {
+        const count = Math.max(0, Number(reactions[emoji]) || 0);
+        const button = createMemoryButton(emoji + (count ? ' ' + count : ''), 'diary-reaction-btn', async () => {
+            button.disabled = true;
+            try {
+                await supabaseRequest('/rest/v1/rpc/add_diary_reaction', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ p_memory_id: entry.id, p_emoji: emoji })
+                });
+                await loadSharedMemories();
+            } catch (error) {
+                setStatus(diaryStatus, error.message || 'No se pudo guardar la reacción.');
+                button.disabled = false;
+            }
+        });
+        button.setAttribute('aria-label', count ? emoji + ', ' + count + ' reacciones' : 'Reaccionar con ' + emoji);
+        bar.append(button);
+    });
+    card.append(bar);
+}
+
+let siteAudioContext = null;
+let siteSoundEnabled = getStoredValue('ferxanaSoundsEnabled') !== 'false';
+let nextButtonSound = 0;
+let gardenMusicEnabled = false;
+let gardenMusicNodes = [];
+let gardenMusicTimer = null;
+
+function getAudioContext() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!siteAudioContext) siteAudioContext = new AudioContextClass();
+    if (siteAudioContext.state === 'suspended') siteAudioContext.resume().catch(() => {});
+    return siteAudioContext;
+}
+
+function playSoftButtonSound() {
+    const context = getAudioContext();
+    if (!context) return;
+    const presets = [
+        { frequency: 680, end: 490, duration: .11, type: 'sine' },
+        { frequency: 820, end: 650, duration: .085, type: 'triangle' },
+        { frequency: 560, end: 760, duration: .13, type: 'sine' }
+    ];
+    const sound = presets[nextButtonSound % presets.length];
+    nextButtonSound += 1;
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = sound.type;
+    oscillator.frequency.setValueAtTime(sound.frequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(sound.end, now + sound.duration);
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(.035, now + .012);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + sound.duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + sound.duration + .015);
+}
+
+function syncSiteSoundButton() {
+    const button = document.getElementById('site-sound-toggle');
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(siteSoundEnabled));
+    button.textContent = siteSoundEnabled ? 'Sonidos ASMR: activados 🔊' : 'Sonidos ASMR: apagados 🔇';
+}
+
+const siteSoundToggle = document.getElementById('site-sound-toggle');
+if (siteSoundToggle) {
+    syncSiteSoundButton();
+    siteSoundToggle.addEventListener('click', () => {
+        siteSoundEnabled = !siteSoundEnabled;
+        setStoredValue('ferxanaSoundsEnabled', String(siteSoundEnabled));
+        syncSiteSoundButton();
+    });
+}
+
+document.addEventListener('click', event => {
+    const button = event.target.closest && event.target.closest('button');
+    if (button && !button.disabled && siteSoundEnabled) playSoftButtonSound();
+}, true);
+
+function stopGardenMusic() {
+    gardenMusicEnabled = false;
+    if (gardenMusicTimer) clearTimeout(gardenMusicTimer);
+    gardenMusicTimer = null;
+    gardenMusicNodes.forEach(node => {
+        try { node.stop(); } catch { /* El sonido terminó antes de detenerse. */ }
+        try { node.disconnect(); } catch { /* El nodo ya estaba desconectado. */ }
+    });
+    gardenMusicNodes = [];
+    syncGardenMusicButton();
+}
+
+function playGardenChime() {
+    if (!gardenMusicEnabled) return;
+    const context = getAudioContext();
+    if (!context) return;
+    const now = context.currentTime;
+    const frequencies = [523.25, 587.33, 659.25, 783.99, 880];
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.value = frequencies[Math.floor(Math.random() * frequencies.length)];
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(.016, now + .16);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + 2.4);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 2.45);
+    gardenMusicNodes.push(oscillator, gain);
+    setTimeout(() => {
+        gardenMusicNodes = gardenMusicNodes.filter(node => node !== oscillator && node !== gain);
+        try { oscillator.disconnect(); gain.disconnect(); } catch { /* Los nodos ya se desconectaron. */ }
+    }, 3000);
+    gardenMusicTimer = setTimeout(playGardenChime, 2200 + Math.random() * 2800);
+}
+
+function syncGardenMusicButton() {
+    const button = document.getElementById('garden-music-toggle');
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(gardenMusicEnabled));
+    button.textContent = gardenMusicEnabled ? 'Música tranquila del jardín: sonando ♫' : 'Música tranquila del jardín: apagada ♫';
+}
+
+const gardenMusicToggle = document.getElementById('garden-music-toggle');
+if (gardenMusicToggle) {
+    gardenMusicToggle.addEventListener('click', () => {
+        if (gardenMusicEnabled) {
+            stopGardenMusic();
+            return;
+        }
+        const context = getAudioContext();
+        if (!context) {
+            setStatus(document.getElementById('garden-status'), 'Este navegador no permite reproducir la música ambiental.');
+            return;
+        }
+        gardenMusicEnabled = true;
+        const base = context.currentTime;
+        [[130.81, .009], [196, .006], [261.63, .004]].forEach(([frequency, volume]) => {
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.value = frequency;
+            gain.gain.value = volume;
+            oscillator.connect(gain);
+            gain.connect(context.destination);
+            oscillator.start(base);
+            gardenMusicNodes.push(oscillator, gain);
+        });
+        syncGardenMusicButton();
+        playGardenChime();
+    });
+}
+
+let gardenFlowers = [];
+let gardenShovelMode = false;
+let gardenBusy = false;
+const gardenBed = document.getElementById('garden-bed');
+const gardenEmpty = document.getElementById('garden-empty');
+const gardenCount = document.getElementById('garden-count');
+const gardenStatus = document.getElementById('garden-status');
+const gardenShovelButton = document.getElementById('garden-shovel');
+const gardenRestoreButton = document.getElementById('garden-restore');
+
+function renderGarden() {
+    if (!gardenBed) return;
+    const visibleFlowers = gardenFlowers.filter(flower => !flower.removed_at);
+    const removedFlowers = gardenFlowers.filter(flower => flower.removed_at);
+    gardenBed.replaceChildren();
+    if (gardenEmpty) gardenEmpty.hidden = visibleFlowers.length > 0;
+    if (gardenCount) gardenCount.textContent = visibleFlowers.length + (visibleFlowers.length === 1 ? ' flor en su jardín' : ' flores en su jardín');
+    if (gardenRestoreButton) gardenRestoreButton.disabled = gardenBusy || removedFlowers.length === 0;
+    if (gardenShovelButton) {
+        gardenShovelButton.disabled = gardenBusy || visibleFlowers.length === 0;
+        gardenShovelButton.setAttribute('aria-pressed', String(gardenShovelMode));
+        gardenShovelButton.textContent = gardenShovelMode ? 'Elige una flor para quitarla 🌱' : 'Usar la pala 🪏';
+    }
+    visibleFlowers.forEach((flower, index) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'garden-flower';
+        item.style.setProperty('--flower-color', flower.color || '#e783a8');
+        item.disabled = gardenBusy;
+        item.setAttribute('aria-label', gardenShovelMode ? 'Quitar la flor ' + (index + 1) : 'Flor ' + (index + 1));
+        item.title = gardenShovelMode ? 'Retirar esta flor con la pala' : 'Activa la pala para retirar esta flor';
+        const bloom = document.createElement('span');
+        bloom.className = 'garden-flower-bloom';
+        bloom.textContent = ['🌷', '🌼', '🌸', '🌺', '💐'][index % 5];
+        const label = document.createElement('span');
+        label.className = 'garden-flower-label';
+        label.textContent = 'Recuerdo ' + (index + 1);
+        item.append(bloom, label);
+        item.addEventListener('click', () => {
+            if (!gardenShovelMode) {
+                setStatus(gardenStatus, 'Activen la pala para escoger qué flor retirar.');
+                return;
+            }
+            removeGardenFlower(flower);
+        });
+        gardenBed.append(item);
+    });
+}
+
+async function loadGardenFlowers() {
+    if (!supabaseReady || !gardenBed) return;
+    try {
+        const rows = await supabaseRequest('/rest/v1/garden_flowers?select=id,memory_id,color,created_at,removed_at&order=created_at.asc&limit=1000');
+        gardenFlowers = Array.isArray(rows) ? rows : [];
+        setStatus(gardenStatus, 'Cada entrada del diario planta una flor compartida.');
+        renderGarden();
+    } catch (error) {
+        setStatus(gardenStatus, (error.message || 'No se pudo cargar el jardín.') + ' Ejecuta supabase/add-virtual-garden-house.sql en Supabase > SQL Editor.');
+    }
+}
+
+async function patchGardenFlower(flower, removedAt) {
+    gardenBusy = true;
+    renderGarden();
+    try {
+        const rows = await supabaseRequest('/rest/v1/garden_flowers?id=eq.' + encodeURIComponent(flower.id), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+            body: JSON.stringify({ removed_at: removedAt })
+        });
+        const updated = Array.isArray(rows) ? rows[0] : null;
+        if (!updated) throw new Error('La flor ya cambió desde otro dispositivo. Actualizando el jardín…');
+        gardenFlowers = gardenFlowers.map(item => item.id === updated.id ? updated : item);
+        gardenShovelMode = false;
+        setStatus(gardenStatus, removedAt ? 'La flor quedó guardada en la pala; pueden restaurarla cuando quieran. 🌱' : '¡La flor volvió a su jardín! 🌷');
+    } catch (error) {
+        setStatus(gardenStatus, error.message || 'No se pudo actualizar la flor.');
+        await loadGardenFlowers();
+    } finally {
+        gardenBusy = false;
+        renderGarden();
+    }
+}
+
+function removeGardenFlower(flower) {
+    patchGardenFlower(flower, new Date().toISOString());
+}
+
+if (gardenShovelButton) {
+    gardenShovelButton.addEventListener('click', () => {
+        gardenShovelMode = !gardenShovelMode;
+        setStatus(gardenStatus, gardenShovelMode ? 'Ahora toquen la flor que quieren guardar en la pala.' : 'La pala quedó guardada.');
+        renderGarden();
+    });
+}
+
+if (gardenRestoreButton) {
+    gardenRestoreButton.addEventListener('click', async () => {
+        const flower = gardenFlowers.filter(item => item.removed_at).sort((a, b) => String(b.removed_at).localeCompare(String(a.removed_at)))[0];
+        if (flower) await patchGardenFlower(flower, null);
+    });
+}
+
+// El catálogo se genera de forma determinista: 12 objetos × 16 estilos × 16 colores × 4 materiales.
+const houseDecorTypes = [
+    ['Sofá', '🛋️'], ['Sillón', '💺'], ['Alfombra', '🧶'], ['Mesa', '🪑'], ['Lámpara', '💡'], ['Planta', '🪴'],
+    ['Estantería', '📚'], ['Cuadro', '🖼️'], ['Cortinas', '🪟'], ['Cojines', '🛏️'], ['Jarrón', '🏺'], ['Reloj', '🕰️']
+];
+const houseDecorStyles = ['romántico', 'campestre', 'japonés', 'minimalista', 'bohemio', 'vintage', 'moderno', 'costero', 'floral', 'nórdico', 'art déco', 'mágico', 'mediterráneo', 'industrial', 'palaciego', 'de ensueño'];
+const houseDecorColors = ['rosa pétalo', 'lavanda', 'menta', 'marfil', 'cielo', 'durazno', 'cereza', 'esmeralda', 'azul noche', 'dorado', 'crema', 'coral', 'lila', 'terracota', 'perla', 'chocolate'];
+const houseDecorMaterials = [
+    { name: 'de lino', luxury: false }, { name: 'de madera tallada', luxury: false },
+    { name: 'de terciopelo', luxury: false }, { name: 'de mármol y oro', luxury: true }
+];
+const houseDecorationCatalog = [];
+houseDecorTypes.forEach(([type, icon], typeIndex) => {
+    houseDecorStyles.forEach((style, styleIndex) => {
+        houseDecorColors.forEach((color, colorIndex) => {
+            houseDecorMaterials.forEach((material, materialIndex) => {
+                houseDecorationCatalog.push({
+                    id: [typeIndex, styleIndex, colorIndex, materialIndex].join('-'),
+                    label: type + ' ' + style + ' ' + color + ' ' + houseDecorMaterials[materialIndex].name,
+                    icon,
+                    luxury: material.luxury || style === 'palaciego'
+                });
+            });
+        });
+    });
+});
+
+const houseFloorRooms = [
+    { floor: 1, title: 'Planta baja', key: 'ground', rooms: [['sala', 'Sala de estar'], ['comedor', 'Comedor'], ['cocina', 'Cocina'], ['jardin', 'Jardín de invierno']] },
+    { floor: 2, title: 'Segundo piso', key: 'upper', rooms: [['dormitorio', 'Dormitorio'], ['estudio', 'Estudio'], ['balcon', 'Balcón'], ['lectura', 'Rincón de lectura']] },
+    { floor: 3, title: 'Tercer piso', key: 'attic', rooms: [['cine', 'Cine en casa'], ['suite', 'Suite de sueños'], ['taller', 'Taller creativo'], ['observatorio', 'Observatorio']] }
+];
+const houseRiddles = [
+    { question: 'Tiene agujas y no cose; da vueltas y no camina. ¿Qué es?', answers: ['reloj', 'un reloj'] },
+    { question: 'Cuanto más seca, más moja. ¿Qué es?', answers: ['toalla', 'una toalla'] },
+    { question: 'Tiene hojas y no es árbol; cuenta historias sin hablar. ¿Qué es?', answers: ['libro', 'un libro'] },
+    { question: 'Por la mañana camina en cuatro patas, al mediodía en dos y al anochecer en tres. ¿Quién es?', answers: ['el ser humano', 'humano', 'una persona', 'la persona'] },
+    { question: 'Si me nombras, desaparezco. ¿Qué soy?', answers: ['silencio', 'el silencio'] },
+    { question: 'Tiene ciudades, pero no casas; ríos, pero no agua. ¿Qué es?', answers: ['mapa', 'un mapa'] },
+    { question: 'Cuanto más le quitas, más grande se vuelve. ¿Qué es?', answers: ['un agujero', 'agujero'] },
+    { question: 'No tiene boca y responde cuando le hablas. ¿Qué es?', answers: ['eco', 'el eco'] },
+    { question: 'Sube y baja, pero siempre se queda en el mismo lugar. ¿Qué es?', answers: ['escalera', 'una escalera'] },
+    { question: 'Tiene dientes, pero no puede comer. ¿Qué es?', answers: ['peine', 'un peine'] },
+    { question: 'Corre sin tener piernas y murmura sin tener voz. ¿Qué es?', answers: ['rio', 'río', 'un rio', 'un río'] },
+    { question: 'Siempre está delante de ti, pero no lo puedes ver. ¿Qué es?', answers: ['el futuro', 'futuro'] }
+];
+let virtualHouse = null;
+let houseSaving = false;
+const houseSearchText = new Map();
+const houseFloorsContainer = document.getElementById('house-floors');
+const houseStatus = document.getElementById('house-status');
+const houseRiddleText = document.getElementById('house-riddle-text');
+const houseRiddleForm = document.getElementById('house-riddle-form');
+const houseRiddleStatus = document.getElementById('house-riddle-status');
+const houseRiddle = houseRiddles[Math.floor(Date.parse(petDayKey() + 'T12:00:00Z') / 86400000) % houseRiddles.length];
+
+function houseNormalize(value) {
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim().replace(/\s+/g, ' ');
+}
+
+function housePanelHasFocus() {
+    const panel = document.getElementById('tab10');
+    return Boolean(panel && panel.contains(document.activeElement));
+}
+
+function houseRoomItems(floorKey, roomKey) {
+    if (!virtualHouse || !virtualHouse.decorations) return [];
+    const rooms = virtualHouse.decorations[floorKey] || {};
+    return Array.isArray(rooms[roomKey]) ? rooms[roomKey] : [];
+}
+
+function houseFloorCount(floorKey) {
+    const definition = houseFloorRooms.find(floor => floor.key === floorKey);
+    if (!definition) return 0;
+    return definition.rooms.reduce((sum, [roomKey]) => sum + houseRoomItems(floorKey, roomKey).length, 0);
+}
+
+function houseFloorUnlocked(floorNumber) {
+    if (floorNumber === 1) return true;
+    if (floorNumber === 2) return houseFloorCount('ground') >= 12;
+    return houseFloorCount('ground') >= 12 && houseFloorCount('upper') >= 12;
+}
+
+function houseLuxuryUnlocked() {
+    const diaryCount = sharedMemories.filter(item => item.kind === 'diary').length;
+    const petWeight = sharedPet ? currentPetWeight(sharedPet, petDayKey()) : 0;
+    return Boolean(virtualHouse && (virtualHouse.riddle_solved || virtualHouse.luxury_unlocked)) || diaryCount >= 3 || petWeight >= 10;
+}
+
+function renderHouseSearchResults(floorKey, roomKey, resultBox, queryText, luxuryUnlocked) {
+    const query = houseNormalize(queryText);
+    const selected = houseRoomItems(floorKey, roomKey);
+    const matches = houseDecorationCatalog.filter(item => {
+        if (selected.includes(item.id)) return false;
+        return !query || houseNormalize(item.label).includes(query);
+    }).slice(0, query ? 18 : 10);
+    resultBox.replaceChildren();
+    if (!matches.length) {
+        const empty = document.createElement('p');
+        empty.className = 'house-search-empty';
+        empty.textContent = 'No encontramos decoraciones con ese nombre.';
+        resultBox.append(empty);
+        return;
+    }
+    matches.forEach(item => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'house-decoration-choice' + (item.luxury ? ' is-luxury' : '');
+        button.disabled = houseSaving || (item.luxury && !luxuryUnlocked);
+        button.title = item.luxury && !luxuryUnlocked ? 'Desbloqueen el lujo con una meta compartida' : 'Colocar esta decoración';
+        const icon = document.createElement('span');
+        icon.className = 'house-decoration-icon';
+        icon.textContent = item.luxury && !luxuryUnlocked ? '🔒' : item.icon;
+        const label = document.createElement('span');
+        label.className = 'house-decoration-label';
+        label.textContent = item.label;
+        const badge = document.createElement('span');
+        badge.className = 'house-decoration-badge';
+        badge.textContent = item.luxury ? (luxuryUnlocked ? 'Lujo ✨' : 'Lujo bloqueado') : 'Añadir +';
+        button.append(icon, label, badge);
+        button.addEventListener('click', () => addHouseDecoration(floorKey, roomKey, item.id));
+        resultBox.append(button);
+    });
+}
+
+function renderVirtualHouse() {
+    if (!houseFloorsContainer || !virtualHouse) return;
+    houseFloorsContainer.replaceChildren();
+    const luxuryUnlocked = houseLuxuryUnlocked();
+    const diaryCount = sharedMemories.filter(item => item.kind === 'diary').length;
+    const petWeight = sharedPet ? currentPetWeight(sharedPet, petDayKey()) : 0;
+    const luxuryStatus = document.getElementById('house-luxury-progress');
+    const floorStatus = document.getElementById('house-floor-progress');
+    if (luxuryStatus) {
+        const reason = virtualHouse.riddle_solved ? 'acertijo resuelto' : virtualHouse.luxury_unlocked ? 'meta compartida alcanzada' : diaryCount >= 3 ? diaryCount + ' recuerdos del diario' : petWeight >= 10 ? petWeight.toFixed(1) + ' kg de cariño' : 'acertijo, tres recuerdos del diario o 10 kg';
+        luxuryStatus.textContent = luxuryUnlocked ? 'Decoración de lujo desbloqueada por ' + reason + ' ✨' : 'Lujo bloqueado · meta actual: ' + diaryCount + '/3 recuerdos · ' + petWeight.toFixed(1) + '/10 kg · acertijo de hoy';
+    }
+    if (floorStatus) {
+        floorStatus.textContent = 'Planta baja: ' + houseFloorCount('ground') + ' decoraciones · segundo piso: ' + (houseFloorUnlocked(2) ? houseFloorCount('upper') + ' decoraciones' : 'se abre con 12 decoraciones abajo') + ' · tercer piso: ' + (houseFloorUnlocked(3) ? houseFloorCount('attic') + ' decoraciones' : 'se abre decorando 12 objetos en cada piso anterior');
+    }
+    houseFloorRooms.forEach(floor => {
+        const section = document.createElement('section');
+        section.className = 'house-floor';
+        const heading = document.createElement('div');
+        heading.className = 'house-floor-heading';
+        const title = document.createElement('h3');
+        title.textContent = floor.title;
+        const count = document.createElement('span');
+        count.className = 'house-floor-count';
+        count.textContent = houseFloorCount(floor.key) + ' objetos';
+        heading.append(title, count);
+        section.append(heading);
+        if (!houseFloorUnlocked(floor.floor)) {
+            const locked = document.createElement('div');
+            locked.className = 'house-floor-locked';
+            locked.textContent = floor.floor === 2
+                ? 'El segundo piso se desbloquea al colocar 12 decoraciones en la planta baja. 🪜'
+                : 'El tercer piso se desbloquea al colocar 12 decoraciones en cada uno de los dos primeros pisos. 🪜';
+            section.append(locked);
+            houseFloorsContainer.append(section);
+            return;
+        }
+        const roomsGrid = document.createElement('div');
+        roomsGrid.className = 'house-rooms-grid';
+        floor.rooms.forEach(([roomKey, roomName]) => {
+            const room = document.createElement('article');
+            room.className = 'house-room';
+            const roomHeading = document.createElement('div');
+            roomHeading.className = 'house-room-heading';
+            const roomTitle = document.createElement('h4');
+            roomTitle.textContent = roomName;
+            const roomCount = document.createElement('span');
+            roomCount.className = 'house-room-count';
+            roomCount.textContent = houseRoomItems(floor.key, roomKey).length + ' colocadas';
+            roomHeading.append(roomTitle, roomCount);
+            const placed = document.createElement('div');
+            placed.className = 'house-placed-decorations';
+            houseRoomItems(floor.key, roomKey).forEach(id => {
+                const decor = houseDecorationCatalog.find(item => item.id === id);
+                if (!decor) return;
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'house-placed-item';
+                chip.disabled = houseSaving;
+                chip.title = 'Quitar esta decoración';
+                chip.textContent = decor.icon + ' ' + decor.label + ' ×';
+                chip.addEventListener('click', () => removeHouseDecoration(floor.key, roomKey, id));
+                placed.append(chip);
+            });
+            const searchLabel = document.createElement('label');
+            searchLabel.className = 'house-search-label';
+            searchLabel.textContent = 'Buscar decoraciones en ' + roomName;
+            const search = document.createElement('input');
+            search.type = 'search';
+            search.className = 'house-search';
+            search.placeholder = 'Sofá rosa, lámpara vintage, madera…';
+            search.autocomplete = 'off';
+            search.value = houseSearchText.get(floor.key + ':' + roomKey) || '';
+            search.setAttribute('aria-label', searchLabel.textContent);
+            const results = document.createElement('div');
+            results.className = 'house-decoration-results';
+            search.addEventListener('input', () => {
+                houseSearchText.set(floor.key + ':' + roomKey, search.value);
+                renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked);
+            });
+            room.append(roomHeading, placed, searchLabel, search, results);
+            renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked);
+            roomsGrid.append(room);
+        });
+        section.append(roomsGrid);
+        houseFloorsContainer.append(section);
+    });
+}
+
+async function saveVirtualHouse(nextHouse, successMessage) {
+    if (!supabaseReady || houseSaving || !virtualHouse) return;
+    houseSaving = true;
+    renderVirtualHouse();
+    try {
+        await supabaseRequest('/rest/v1/virtual_house?id=eq.1', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+            body: JSON.stringify(nextHouse)
+        });
+        virtualHouse = Object.assign({}, virtualHouse, nextHouse);
+        setStatus(houseStatus, successMessage);
+    } catch (error) {
+        setStatus(houseStatus, (error.message || 'No se pudo guardar la casa.') + ' Ejecuta supabase/add-virtual-garden-house.sql.');
+    } finally {
+        houseSaving = false;
+        renderVirtualHouse();
+    }
+}
+
+async function addHouseDecoration(floorKey, roomKey, decorationId) {
+    if (!virtualHouse || houseSaving) return;
+    const decorations = JSON.parse(JSON.stringify(virtualHouse.decorations || {}));
+    if (!decorations[floorKey]) decorations[floorKey] = {};
+    if (!Array.isArray(decorations[floorKey][roomKey])) decorations[floorKey][roomKey] = [];
+    if (!decorations[floorKey][roomKey].includes(decorationId)) decorations[floorKey][roomKey].push(decorationId);
+    await saveVirtualHouse({ decorations }, '¡Qué bonito! La decoración quedó guardada en su casa compartida 🏡');
+}
+
+async function removeHouseDecoration(floorKey, roomKey, decorationId) {
+    if (!virtualHouse || houseSaving) return;
+    const decorations = JSON.parse(JSON.stringify(virtualHouse.decorations || {}));
+    decorations[floorKey] = decorations[floorKey] || {};
+    decorations[floorKey][roomKey] = (decorations[floorKey][roomKey] || []).filter(id => id !== decorationId);
+    await saveVirtualHouse({ decorations }, 'La decoración volvió al catálogo.');
+}
+
+function normalizeRiddleAnswer(value) {
+    return houseNormalize(value).replace(/[¿?¡!.,;:]/g, '');
+}
+
+if (houseRiddleText) houseRiddleText.textContent = houseRiddle.question;
+if (houseRiddleForm) {
+    houseRiddleForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const input = document.getElementById('house-riddle-answer');
+        const answer = normalizeRiddleAnswer(input && input.value);
+        if (!virtualHouse || houseSaving) return;
+        if (virtualHouse.riddle_solved) {
+            setStatus(houseRiddleStatus, 'El acertijo ya quedó resuelto para ustedes. ¡El lujo está desbloqueado! ✨');
+            return;
+        }
+        const accepted = houseRiddle.answers.map(normalizeRiddleAnswer);
+        if (!accepted.includes(answer)) {
+            setStatus(houseRiddleStatus, 'Todavía no es esa respuesta. ¡Pueden volver a intentarlo! 🧩');
+            return;
+        }
+        input.value = '';
+        await saveVirtualHouse({ riddle_solved: true }, '¡Lo resolvieron! Toda la casa ahora puede usar decoración de lujo ✨');
+        setStatus(houseRiddleStatus, '¡Correcto! El lujo ya está disponible en todas las habitaciones 🤍');
+    });
+}
+
+
+async function checkHouseMilestones() {
+    if (!virtualHouse || virtualHouse.luxury_unlocked || virtualHouse.riddle_solved) return;
+    const diaryCount = sharedMemories.filter(item => item.kind === 'diary').length;
+    const petWeight = sharedPet ? currentPetWeight(sharedPet, petDayKey()) : 0;
+    if (diaryCount >= 3 || petWeight >= 10) {
+        await saveVirtualHouse({ luxury_unlocked: true }, '¡Meta alcanzada! La decoración de lujo ya quedó desbloqueada para siempre ✨');
+    }
+}
+
+async function loadVirtualHouse() {
+    if (!supabaseReady || !houseFloorsContainer) return;
+    try {
+        const rows = await supabaseRequest('/rest/v1/virtual_house?select=id,decorations,riddle_solved,luxury_unlocked&id=eq.1&limit=1');
+        virtualHouse = Array.isArray(rows) ? rows[0] || null : null;
+        if (!virtualHouse) throw new Error('No se encontró la casa virtual.');
+        if (houseRiddleStatus && virtualHouse.riddle_solved) setStatus(houseRiddleStatus, 'El acertijo ya está resuelto; la decoración de lujo permanece disponible ✨');
+        setStatus(houseStatus, 'Sus habitaciones y decoraciones se comparten entre todos los visitantes.');
+        if (!housePanelHasFocus()) renderVirtualHouse();
+        checkHouseMilestones();
+    } catch (error) {
+        setStatus(houseStatus, (error.message || 'No se pudo cargar la casa virtual.') + ' Ejecuta supabase/add-virtual-garden-house.sql en Supabase > SQL Editor.');
+    }
+}
+
+async function initializeVirtualFeatures() {
+    syncSiteSoundButton();
+    syncGardenMusicButton();
+    document.querySelectorAll('.tab-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            if (button.getAttribute('aria-controls') !== 'tab9' && gardenMusicEnabled) stopGardenMusic();
+        });
+    });
+    if (!supabaseReady) {
+        setStatus(gardenStatus, 'Conecta Supabase para compartir el jardín y la casa virtual.');
+        setStatus(houseStatus, 'Conecta Supabase para guardar las flores y decoraciones entre dispositivos.');
+        setStatus(houseRiddleStatus, 'El acertijo estará disponible al conectar Supabase.');
+        return;
+    }
+    await Promise.all([loadGardenFlowers(), loadVirtualHouse()]);
+}
+
+function setPetExpression(expression) {
+    const figure = document.getElementById('pet-figure');
+    if (!figure) return;
+    const allowed = ['happy', 'love', 'curious', 'sleepy', 'sad', 'crying', 'excited', 'chubby', 'thin'];
+    const safeExpression = allowed.includes(expression) ? expression : 'happy';
+    figure.dataset.expression = safeExpression;
+    if (petExpressionBubble) {
+        const face = { happy: '😊', love: '🥰', curious: '🤔', sleepy: '😴', sad: '🥺', crying: '😭', excited: '🤩', chubby: '😳', thin: '🥺' };
+        petExpressionBubble.textContent = face[safeExpression];
+        petExpressionBubble.setAttribute('aria-label', 'Expresión: ' + safeExpression);
+    }
+}
+
+function updatePetExpression(weight = sharedPet ? currentPetWeight(sharedPet, petDayKey()) : 4) {
+    if (!sharedPet) return;
+    const hungryDays = daysBetweenPetDates(sharedPet.last_fed_on, petDayKey());
+    if (weight > 20) {
+        setPetExpression('chubby');
+        return;
+    }
+    if (weight < 3) {
+        setPetExpression('thin');
+        return;
+    }
+    if (hungryDays >= 2) {
+        setPetExpression(Math.random() < .35 ? 'crying' : 'sad');
+        return;
+    }
+    const choices = ['happy', 'love', 'curious', 'sleepy', 'excited'];
+    setPetExpression(choices[Math.floor(Math.random() * choices.length)]);
+}
+
+
 initializeGallery();
 initializePet();
+initializeVirtualFeatures();
+setInterval(() => {
+    if (sharedPet) updatePetExpression();
+}, 15000);
 if (supabaseReady) {
     setInterval(() => {
         if (!editingGalleryId) loadGalleryItems().catch(() => {});
         loadPetState().catch(() => {});
         loadPetAnswerHistory();
+        loadGardenFlowers();
+        loadVirtualHouse();
     }, 30000);
     setInterval(renderPet, 60000);
 }

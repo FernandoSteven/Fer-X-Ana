@@ -9,13 +9,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Sacramento&display=swap" rel="stylesheet">
     
     <!-- Vinculación CSS -->
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
     <header>
         <h1>Anita x Fernando🤍</h1>
         <p class="subtitle">Una página donde compartir nuestros momentos especiales</p>
+        <div class="site-audio-controls"><button id="site-sound-toggle" class="sound-toggle-btn" type="button" aria-pressed="true">Sonidos ASMR: activados 🔊</button></div>
     </header>
 
     <!-- Menú de pestañas -->
@@ -28,6 +29,8 @@
         <button class="tab-btn" onclick="openTab(event, 'tab6')" role="tab" aria-controls="tab6" aria-selected="false">Diario de nosotros 📔</button>
         <button class="tab-btn" onclick="openTab(event, 'tab7')" role="tab" aria-controls="tab7" aria-selected="false">Galería 📸</button>
         <button class="tab-btn" onclick="openTab(event, 'tab8')" role="tab" aria-controls="tab8" aria-selected="false">Nuestro cachorrito 🐶</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab9')" role="tab" aria-controls="tab9" aria-selected="false">Jardín virtual 🌷</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab10')" role="tab" aria-controls="tab10" aria-selected="false">Casa virtual 🏡</button>
     </div>
     <!-- Contenido de las pestañas -->
     <div class="container">
@@ -325,7 +328,7 @@
             <div class="card">
                 <span class="section-kicker">Un lugar para guardar lo que sienten</span>
                 <h2>Diario de nosotros 📔</h2>
-                <p>Escribe lo que piensas, algo que sucedió o un recuerdo que quieras guardar.</p>
+                <p>Escribe lo que piensas, algo que sucedió o un recuerdo que quieras guardar. Cada registro hace florecer una nueva flor en su jardín virtual 🌱.</p>
                 <form id="diary-form" class="entry-form">
                     <label class="field-label" for="diary-title">Título <span class="optional-label">(opcional)</span></label>
                     <input id="diary-title" name="title" type="text" maxlength="100" placeholder="Un día bonito...">
@@ -370,11 +373,11 @@
             <div class="card pet-card">
                 <span class="section-kicker">Un pequeño amor para cuidar entre los dos</span>
                 <h2>Nuestro cachorrito 🐶</h2>
-                <p>Respondan juntos las cinco preguntas del día. Cada pregunta que completen entre los dos les dará una porción de comida, hasta cinco por día; si pasa un día sin alimentarlo, su peso bajará poquito a poquito.</p>
+                <p>Respondan juntos las cinco preguntas del día. Cada pregunta que completen entre los dos les dará una porción de comida, hasta cinco por día. Puede comer todas las porciones que tenga, cuando quiera; si pasa un día sin alimentarlo, su peso bajará poquito a poquito.</p>
                 <div class="pet-layout">
                     <section class="pet-home" aria-label="Estado de nuestro cachorro">
                         <p id="pet-speech-bubble" class="pet-speech-bubble" role="status" aria-live="polite" aria-atomic="true">¡Hola, mis humanos favoritos! Los quiero con todo mi corazón perruno. ¿Me regalan una caricia virtual?</p>
-                        <div id="pet-figure" class="pet-figure" data-outfit="none" role="img" aria-label="Un cachorrito pequeño">
+                        <div id="pet-figure" class="pet-figure" data-outfit="none" data-scene="garden" role="img" aria-label="Un cachorrito pequeño">
                             <svg viewBox="0 0 280 280" aria-hidden="true" focusable="false">
                                 <ellipse cx="140" cy="253" rx="88" ry="14" fill="#d8afbd" opacity=".32" />
                                 <ellipse cx="140" cy="194" rx="72" ry="61" fill="#f1c8a5" />
@@ -384,10 +387,10 @@
                                 <path d="M78 103C44 74 42 148 77 159c17 5 25-13 19-32M201 103c34-29 36 45 1 56-17 5-25-13-19-32" fill="#b97c64" />
                                 <path d="M78 108c-16-13-17 30 2 38m122-38c16-13 17 30-2 38" fill="none" stroke="#e8b29f" stroke-width="8" stroke-linecap="round" />
                                 <ellipse cx="139" cy="145" rx="48" ry="34" fill="#fff0df" />
-                                <ellipse cx="110" cy="124" rx="6" ry="8" fill="#513d43" /><ellipse cx="168" cy="124" rx="6" ry="8" fill="#513d43" />
+                                <ellipse class="pet-eye" cx="110" cy="124" rx="6" ry="8" fill="#513d43" /><ellipse class="pet-eye" cx="168" cy="124" rx="6" ry="8" fill="#513d43" />
                                 <circle cx="112" cy="121" r="2" fill="#fff" /><circle cx="170" cy="121" r="2" fill="#fff" />
                                 <ellipse cx="139" cy="145" rx="10" ry="7" fill="#61414a" />
-                                <path d="M139 151c-2 10-14 12-19 5m19-5c2 10 14 12 19 5" fill="none" stroke="#8f5d63" stroke-width="3" stroke-linecap="round" />
+                                <path class="pet-mouth-smile" d="M139 151c-2 10-14 12-19 5m19-5c2 10 14 12 19 5" fill="none" stroke="#8f5d63" stroke-width="3" stroke-linecap="round" /><path class="pet-mouth-sad" d="M120 164q19-18 38 0" fill="none" stroke="#8f5d63" stroke-width="3" stroke-linecap="round" />
                                 <circle cx="91" cy="148" r="8" fill="#ed9c9e" opacity=".45" /><circle cx="187" cy="148" r="8" fill="#ed9c9e" opacity=".45" />
                                 <path d="M96 177c20 16 67 16 87 0" fill="none" stroke="#e4b89c" stroke-width="4" stroke-linecap="round" />
                                 <g class="pet-clothing clothing-collar"><path d="M91 177c25 18 72 18 97 0l-8 23c-25 15-57 15-82 0z" fill="#db6790" /><circle cx="140" cy="198" r="8" fill="#f8d16c" /></g>
@@ -399,7 +402,15 @@
                                 <g class="pet-clothing clothing-crown"><path d="M91 177c25 18 72 18 97 0l-8 23c-25 15-57 15-82 0z" fill="#c6a1df" /><circle cx="140" cy="198" r="7" fill="#f8d16c" /><path d="M101 75l5-20 13 13 20-25 20 25 13-13 5 20z" fill="#f6d46f" stroke="#fff2c3" stroke-width="4" stroke-linejoin="round" /><circle cx="106" cy="69" r="3" fill="#fff" /><circle cx="139" cy="50" r="4" fill="#fff" /><circle cx="172" cy="69" r="3" fill="#fff" /></g>
                                 <g class="pet-clothing clothing-six-seven"><path d="M83 177c32 23 83 23 114 0l20 48c-15 18-136 18-153 0z" fill="#8dc9b1" /><path d="M94 190h92m-97 15h102" stroke="#d8f0e6" stroke-width="5" stroke-linecap="round" /><text x="140" y="218" text-anchor="middle" fill="#fff9e8" font-size="24" font-weight="800" font-family="Arial, sans-serif">67</text><path d="M99 92l5-12 5 12m60 0 5-12 5 12" fill="none" stroke="#f6d46f" stroke-width="5" stroke-linecap="round" /></g>
                                 <g class="pet-clothing clothing-scholar"><path d="M83 177c32 23 83 23 114 0l20 48c-15 18-136 18-153 0z" fill="#63718b" stroke="#4d5870" stroke-width="3" /><path d="M116 181l24 36 24-36-15-2-9 13-9-13z" fill="#fff4df" stroke="#e4cba7" stroke-width="2" stroke-linejoin="round" /><path d="M134 198l6 8 6-8-6-7z" fill="#cf7791" /><circle cx="140" cy="220" r="3" fill="#f3d478" /><circle cx="140" cy="232" r="3" fill="#f3d478" /><path d="M86 71l54-20 54 20-54 21z" fill="#554863" stroke="#43384f" stroke-width="3" stroke-linejoin="round" /><path d="M105 79v10q35 19 70 0V79" fill="#776383" stroke="#554863" stroke-width="3" stroke-linejoin="round" /><path d="M192 72v23" stroke="#f3d478" stroke-width="3" /><circle cx="192" cy="98" r="4" fill="#f3d478" /><circle cx="110" cy="124" r="14" fill="none" stroke="#554863" stroke-width="4" /><circle cx="168" cy="124" r="14" fill="none" stroke="#554863" stroke-width="4" /><path d="M124 124h30" stroke="#554863" stroke-width="4" stroke-linecap="round" /><path d="M120 223l11 3-4 15-12-4z" fill="#f3d478" stroke="#fff0bf" stroke-width="2" /><path d="M120 228h7m-8 4h7m-8 4h7" stroke="#78604e" stroke-width="1.5" /></g>
+                                                            <g class="pet-clothing clothing-maid"><path d="M88 180q52 34 104 0l19 53q-70 28-142 0z" fill="#3d3446" stroke="#fff7fb" stroke-width="3"/><path d="M112 185l28 19 28-19 9 44h-74z" fill="#fff9f3" stroke="#e5cfdd" stroke-width="2"/><path d="M132 190l8 9 8-9-8-7z" fill="#dc6f96"/><path d="M76 90q63-47 126 0" fill="none" stroke="#fffafc" stroke-width="10" stroke-linecap="round"/><circle cx="87" cy="85" r="5" fill="#e785a4"/><circle cx="102" cy="76" r="5" fill="#e785a4"/><circle cx="119" cy="70" r="5" fill="#e785a4"/><circle cx="140" cy="68" r="5" fill="#e785a4"/><circle cx="161" cy="70" r="5" fill="#e785a4"/><circle cx="178" cy="76" r="5" fill="#e785a4"/><circle cx="193" cy="85" r="5" fill="#e785a4"/></g>
+                                <g class="pet-clothing clothing-bandana"><path d="M98 177q42 26 84 0l-9 27-33 27-34-27z" fill="#6bb8ad" stroke="#fff8e8" stroke-width="3"/><path d="M117 189l10 3-5 10-10-3zm34 2 10-3 5 10-10 3z" fill="#fff2ca"/></g>
+                                <g class="pet-clothing clothing-cat-ears"><path d="M89 83l8-42 34 40m26 0 34-40 8 42" fill="#d5a7e8" stroke="#fff3fb" stroke-width="6" stroke-linejoin="round"/><path d="M101 73l3-19 16 19m45 0 16-19 3 19" fill="#f6b5ca"/><path d="M92 83q48-18 96 0" fill="none" stroke="#f0c8df" stroke-width="5" stroke-linecap="round"/><circle cx="92" cy="83" r="4" fill="#fff"/><circle cx="188" cy="83" r="4" fill="#fff"/></g>
+                                <g class="pet-clothing clothing-tuxedo"><path d="M83 178q57 37 114 0l20 52q-77 27-154 0z" fill="#34323d"/><path d="M118 181l22 19 22-19 13 45h-70z" fill="#fffaf2"/><path d="M108 181l25 34-17 8-24-37zm64 0-25 34 17 8 24-37z" fill="#56505f"/><path d="M132 190l8 8 8-8-8-7z" fill="#ce6689"/><circle cx="140" cy="216" r="2.8" fill="#f4d77b"/><circle cx="140" cy="229" r="2.8" fill="#f4d77b"/></g>
+                                <g class="pet-clothing clothing-eggplant"><path d="M82 183q59-30 116 0l18 51q-75 24-152 0z" fill="#8b55ae" stroke="#603b85" stroke-width="4"/><path d="M93 189q46 20 94 0m-98 16q47 18 102 0" fill="none" stroke="#c59add" stroke-width="5"/><path d="M104 82q9-37 35-38 27 1 37 38l-13 19h-48z" fill="#8252a1" stroke="#603b85" stroke-width="4"/><path d="M138 51q-21-22-39-11 13 24 38 22 23 2 42-22-19-11-41 11z" fill="#78a96f" stroke="#588457" stroke-width="3"/><path d="M139 59q-11-18-27-15m27 15q12-18 28-15" fill="none" stroke="#a4c980" stroke-width="5" stroke-linecap="round"/></g>
+                                <g class="pet-clothing clothing-pou"><path d="M88 182q52-21 104 0l12 49q-64 32-128 0z" fill="#a86a45" stroke="#75442f" stroke-width="4"/><ellipse cx="140" cy="209" rx="42" ry="27" fill="#c99162"/><circle cx="123" cy="205" r="4" fill="#433746"/><circle cx="157" cy="205" r="4" fill="#433746"/><path d="M132 215q8 7 16 0" fill="none" stroke="#75442f" stroke-width="3" stroke-linecap="round"/><path d="M140 73v-19" stroke="#8b573f" stroke-width="5" stroke-linecap="round"/><circle cx="140" cy="49" r="9" fill="#ed8d65" stroke="#75442f" stroke-width="3"/></g>
+                                                            <g class="pet-face-tears"><path d="M100 133c-8 12-8 17 0 19 8-2 8-7 0-19zm78 0c-8 12-8 17 0 19 8-2 8-7 0-19z" fill="#71cbe8" stroke="#fff" stroke-width="2"/><path d="M88 95q12-9 23-1m59 0q11-8 23 1" fill="none" stroke="#8f5d63" stroke-width="4" stroke-linecap="round"/></g>
                             </svg>
+                            <span id="pet-expression-bubble" class="pet-expression-bubble" aria-hidden="true">😊</span>
                             <span class="pet-heart pet-heart-one">♥</span><span class="pet-heart pet-heart-two">♥</span>
                             <span id="pet-action-effect" class="pet-action-effect" aria-hidden="true" hidden></span>
                         </div>
@@ -416,7 +427,9 @@
                         <h3>Pónganle un nombre</h3>
                         <form id="pet-name-form" class="pet-name-form"><label class="field-label" for="pet-name-input">¿Cómo se llamará?</label><div class="pet-name-row"><input id="pet-name-input" type="text" maxlength="24" placeholder="Nube" required><button class="memory-action-btn" type="submit">Guardar</button></div></form>
                         <h3>Elijan su ropita</h3>
-                        <div class="pet-outfits" role="group" aria-label="Ropita del cachorro"><button class="pet-outfit-btn" type="button" data-pet-outfit="none">Natural 🐾</button><button class="pet-outfit-btn" type="button" data-pet-outfit="collar">Collar 🎀</button><button class="pet-outfit-btn" type="button" data-pet-outfit="sweater">Suéter 🧶</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bow">Moñito 🌸</button><button class="pet-outfit-btn" type="button" data-pet-outfit="pajamas">Pijama 💤</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bee">Abejita 🐝</button><button class="pet-outfit-btn" type="button" data-pet-outfit="raincoat">Impermeable 🌧️</button><button class="pet-outfit-btn" type="button" data-pet-outfit="crown">Coronita 👑</button><button class="pet-outfit-btn" type="button" data-pet-outfit="six-seven">Six Seven 67 🔥</button><button class="pet-outfit-btn" type="button" data-pet-outfit="scholar">Estudioso 📚</button></div>
+                        <div class="pet-outfits" role="group" aria-label="Ropita del cachorro"><button class="pet-outfit-btn" type="button" data-pet-outfit="none">Natural 🐾</button><button class="pet-outfit-btn" type="button" data-pet-outfit="collar">Collar 🎀</button><button class="pet-outfit-btn" type="button" data-pet-outfit="sweater">Suéter 🧶</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bow">Moñito 🌸</button><button class="pet-outfit-btn" type="button" data-pet-outfit="pajamas">Pijama 💤</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bee">Abejita 🐝</button><button class="pet-outfit-btn" type="button" data-pet-outfit="raincoat">Impermeable 🌧️</button><button class="pet-outfit-btn" type="button" data-pet-outfit="crown">Coronita 👑</button><button class="pet-outfit-btn" type="button" data-pet-outfit="six-seven">Six Seven 67 🔥</button><button class="pet-outfit-btn" type="button" data-pet-outfit="scholar">Estudioso 📚</button><button class="pet-outfit-btn" type="button" data-pet-outfit="maid">Sirvienta kawaii 🖤</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bandana">Pañuelito 🏖️</button><button class="pet-outfit-btn" type="button" data-pet-outfit="cat-ears">Orejitas kawaii 🐱</button><button class="pet-outfit-btn" type="button" data-pet-outfit="tuxedo">Smoking 🤵</button><button class="pet-outfit-btn" type="button" data-pet-outfit="eggplant">Berenjena 🍆</button><button class="pet-outfit-btn" type="button" data-pet-outfit="pou">Pou 👾</button></div>
+                        <h3>Elijan su escenario</h3>
+                        <div class="pet-scenes" role="group" aria-label="Escenarios del cachorro"><button class="pet-scene-btn" type="button" data-pet-scene="garden">Jardín 🌷</button><button class="pet-scene-btn" type="button" data-pet-scene="beach">Playa 🏖️</button><button class="pet-scene-btn" type="button" data-pet-scene="forest">Bosque 🌲</button><button class="pet-scene-btn" type="button" data-pet-scene="sunset">Atardecer hermoso 🌅</button><button class="pet-scene-btn" type="button" data-pet-scene="clouds">Nubes ☁️</button><button class="pet-scene-btn" type="button" data-pet-scene="cafe">Cafetería ☕</button><button class="pet-scene-btn" type="button" data-pet-scene="flower-field">Prado florido 🌼</button></div>
                         <div class="pet-question-card">
                             <span class="section-kicker">Cinco preguntas nuevas cada día · dos respuestas para cada una</span>
                             <p class="pet-question-intro">Cada pregunta queda completa cuando responden los dos y les da una porción. Pueden ganar hasta cinco porciones al día 🤍</p>
@@ -440,9 +453,50 @@
                 <p class="helper-text privacy-note">El cachorro es compartido: su nombre, ropita, comida, peso y respuestas se guardan para ambos. Como la página es pública, cualquier visitante puede ver esos datos.</p>
             </div>
         </div>
+        <div id="tab9" class="tab-content">
+            <section class="card garden-card" aria-labelledby="garden-title">
+                <span class="section-kicker">Un recuerdo, una flor; cada emoción hace crecer su jardín</span>
+                <h2 id="garden-title">Jardín virtual 🌷</h2>
+                <p>Cada nuevo registro del diario planta una flor de color distinto. Pueden quitar una flor con la pala y recuperar la última si fue por error.</p>
+                <div class="garden-toolbar">
+                    <span id="garden-count" class="garden-count">Cargando sus flores…</span>
+                    <button id="garden-music-toggle" class="action-btn garden-music-btn" type="button" aria-pressed="false">Música tranquila del jardín: apagada ♫</button>
+                    <button id="garden-shovel" class="memory-action-btn" type="button" disabled>Usar la pala 🪏</button>
+                    <button id="garden-restore" class="memory-action-btn" type="button" disabled>Restaurar la última flor ↶</button>
+                </div>
+                <p id="garden-status" class="form-status" role="status" aria-live="polite"></p>
+                <div id="garden-empty" class="empty-state">Su jardín espera la primera historia 🌱</div>
+                <div id="garden-bed" class="garden-bed" aria-live="polite" aria-label="Flores del diario"></div>
+            </section>
+        </div>
+
+        <div id="tab10" class="tab-content">
+            <section class="card house-card" aria-labelledby="house-title">
+                <span class="section-kicker">Una casa compartida que crece con sus recuerdos</span>
+                <h2 id="house-title">Casa virtual 🏡</h2>
+                <p>Empiezan con una casa acogedora y vacía. Cada habitación empieza vacía y tiene miles de objetos para combinar, desde cojines florales hasta lámparas mágicas.</p>
+                <div class="house-progress-grid">
+                    <p id="house-luxury-progress" class="house-progress">Cargando metas de lujo…</p>
+                    <p id="house-floor-progress" class="house-progress">Cargando progreso de los pisos…</p>
+                </div>
+                <section class="house-riddle-card" aria-labelledby="house-riddle-title">
+                    <h3 id="house-riddle-title">Acertijo de hoy 🧩</h3>
+                    <p id="house-riddle-text"></p>
+                    <form id="house-riddle-form" class="house-riddle-form">
+                        <label class="field-label" for="house-riddle-answer">Tu respuesta</label>
+                        <input id="house-riddle-answer" type="text" autocomplete="off" placeholder="Escribe tu respuesta…" required>
+                        <button class="memory-action-btn" type="submit">Intentar desbloquear ✨</button>
+                    </form>
+                    <p id="house-riddle-status" class="form-status" role="status" aria-live="polite"></p>
+                </section>
+                <p class="helper-text">Cada habitación tiene un buscador propio para encontrar entre más de 12,000 decoraciones. Los objetos de lujo se desbloquean al resolver un acertijo, escribir tres recuerdos o cuidar a su cachorro hasta 10 kg.</p>
+                <p id="house-status" class="form-status" role="status" aria-live="polite"></p>
+                <div id="house-floors" class="house-floors" aria-live="polite"></div>
+            </section>
+        </div>
     </div>
     <!-- Vinculación con el archivo JS -->
     <script src="config.js"></script>
-    <script src="script.js?v=11"></script>
+    <script src="script.js?v=14"></script>
 </body>
 </html>

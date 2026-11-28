@@ -967,6 +967,28 @@ video.gallery-media {
     width: 100%;
     height: auto;
 }
+.pet-figure[data-scene="garden"] {
+    background: radial-gradient(circle at 24% 23%, #fff1a6 0 8%, transparent 8.5%), linear-gradient(180deg, #dff3ff 0 58%, #b9e0b3 58% 72%, #f2d7a3 72% 100%);
+}
+.pet-figure[data-scene="beach"] {
+    background: radial-gradient(circle at 76% 20%, #ffe59a 0 9%, transparent 9.5%), linear-gradient(180deg, #b9e9fa 0 53%, #79cbd0 53% 70%, #ffe0a8 70% 100%);
+}
+.pet-figure[data-scene="forest"] {
+    background: radial-gradient(ellipse at 12% 34%, #729e73 0 15%, transparent 15.5%), radial-gradient(ellipse at 88% 31%, #5e8c70 0 17%, transparent 17.5%), linear-gradient(180deg, #d8eddd 0 54%, #a8cf9d 54% 100%);
+}
+.pet-figure[data-scene="sunset"] {
+    background: radial-gradient(circle at 76% 24%, #fff1b6 0 9%, transparent 9.5%), linear-gradient(180deg, #9d78ad 0%, #f6a0a2 44%, #ffba8e 66%, #8c789e 67%, #59617f 100%);
+}
+.pet-figure[data-scene="clouds"] {
+    background: radial-gradient(ellipse at 18% 27%, #fff 0 12%, transparent 12.5%), radial-gradient(ellipse at 80% 20%, #fff 0 15%, transparent 15.5%), linear-gradient(180deg, #c9ecff, #f5e9ff 74%, #d7eafa);
+}
+.pet-figure[data-scene="cafe"] {
+    background: radial-gradient(circle at 75% 20%, #ffe5a8 0 7%, transparent 7.5%), repeating-linear-gradient(0deg, transparent 0 22px, rgba(138, 95, 82, .08) 22px 24px), linear-gradient(180deg, #f7e1c8 0 65%, #c99877 65% 100%);
+}
+.pet-figure[data-scene="flower-field"] {
+    background: radial-gradient(circle at 17% 70%, #f9bfd4 0 4px, transparent 5px), radial-gradient(circle at 82% 77%, #fff0a6 0 4px, transparent 5px), radial-gradient(circle at 25% 84%, #fff 0 4px, transparent 5px), radial-gradient(circle at 78% 57%, #f3bfdc 0 4px, transparent 5px), linear-gradient(180deg, #d4edff 0 57%, #a8d59a 57% 100%);
+}
+
 .pet-clothing {
     display: none;
 }
@@ -978,7 +1000,13 @@ video.gallery-media {
 .pet-figure[data-outfit="raincoat"] .clothing-raincoat,
 .pet-figure[data-outfit="crown"] .clothing-crown,
 .pet-figure[data-outfit="six-seven"] .clothing-six-seven,
-.pet-figure[data-outfit="scholar"] .clothing-scholar {
+.pet-figure[data-outfit="scholar"] .clothing-scholar,
+.pet-figure[data-outfit="maid"] .clothing-maid,
+.pet-figure[data-outfit="bandana"] .clothing-bandana,
+.pet-figure[data-outfit="cat-ears"] .clothing-cat-ears,
+.pet-figure[data-outfit="tuxedo"] .clothing-tuxedo,
+.pet-figure[data-outfit="eggplant"] .clothing-eggplant,
+.pet-figure[data-outfit="pou"] .clothing-pou {
     display: inline;
 }
 .pet-heart {
@@ -1139,6 +1167,33 @@ video.gallery-media {
     border-color: #c94f78;
     background: #fff0f5;
     color: #a84267;
+}
+
+.pet-scenes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 20px;
+}
+.pet-scene-btn {
+    border: 1px solid #c8d8e8;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #fff, #f4f8ff);
+    color: #5f6e82;
+    padding: 8px 11px;
+    font: inherit;
+    font-size: .8rem;
+    cursor: pointer;
+}
+.pet-scene-btn:hover,
+.pet-scene-btn[aria-pressed="true"] {
+    border-color: #8ba9d0;
+    background: #edf4ff;
+    color: #526b91;
+}
+.pet-scene-btn:disabled {
+    cursor: wait;
+    opacity: .65;
 }
 .pet-question-card {
     border: 1px solid #efd8e4;
@@ -1363,4 +1418,247 @@ video.gallery-media {
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* --- JARDÍN, BUSCADOR DE LA CASA Y EXPRESIONES --- */
+.site-audio-controls {
+    display: flex;
+    justify-content: center;
+    margin: 9px 0 0;
+}
+.sound-toggle-btn {
+    border: 1px solid rgba(176, 92, 129, .25);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .62);
+    color: #92536e;
+    padding: 7px 13px;
+    font: inherit;
+    font-size: .78rem;
+    cursor: pointer;
+    transition: transform .2s ease, background .2s ease;
+}
+.sound-toggle-btn:hover { transform: translateY(-1px); background: #fff; }
+.diary-reactions {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin: 12px 0 4px;
+}
+.diary-reaction-btn {
+    min-width: 46px;
+    border: 1px solid #efd5e0;
+    border-radius: 999px;
+    background: #fff9fc;
+    color: #87556d;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+    transition: transform .18s ease, background .18s ease;
+}
+.diary-reaction-btn:hover { transform: translateY(-2px) scale(1.03); background: #ffeaf2; }
+.diary-reaction-btn:disabled { opacity: .6; cursor: wait; }
+.garden-card, .house-card {
+    overflow: hidden;
+    background: linear-gradient(150deg, #fffafd, #fff3f8 55%, #f3fbf2);
+}
+.garden-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 18px 0 12px;
+}
+.garden-count {
+    margin-right: auto;
+    color: #89637a;
+    font-size: .88rem;
+    font-weight: 650;
+}
+.garden-music-btn { font-size: .82rem; }
+.garden-bed {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    gap: 13px;
+    min-height: 190px;
+    margin-top: 17px;
+    border: 1px solid #dcebd8;
+    border-radius: 25px;
+    background:
+        radial-gradient(ellipse at 16% 82%, rgba(255,255,255,.42) 0 3%, transparent 3.5%),
+        radial-gradient(ellipse at 84% 71%, rgba(255,255,255,.36) 0 3%, transparent 3.5%),
+        linear-gradient(180deg, #e7f6ed 0 30%, #d0e6c5 30% 58%, #a8ce9b 58% 100%);
+    padding: 20px;
+    box-shadow: inset 0 -15px 28px rgba(107, 157, 96, .12);
+}
+.garden-bed:empty { display: none; }
+.garden-flower {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    min-height: 108px;
+    border: 1px solid rgba(255,255,255,.75);
+    border-radius: 55% 45% 18px 18px;
+    background: linear-gradient(145deg, rgba(255,255,255,.82), color-mix(in srgb, var(--flower-color) 18%, white));
+    color: #78596b;
+    cursor: default;
+    box-shadow: 0 9px 18px rgba(75, 113, 70, .12);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+.garden-flower:hover { transform: translateY(-4px) rotate(-1deg); box-shadow: 0 13px 22px rgba(75, 113, 70, .2); }
+.garden-flower:disabled { opacity: .72; }
+.garden-flower-bloom { font-size: 2.25rem; filter: drop-shadow(0 4px 5px color-mix(in srgb, var(--flower-color) 45%, transparent)); }
+.garden-flower-label { font-size: .72rem; font-weight: 650; }
+.house-progress-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 16px 0;
+}
+.house-progress {
+    margin: 0;
+    border: 1px solid #ead7e4;
+    border-radius: 15px;
+    background: #fff8fc;
+    color: #815a70;
+    padding: 12px 14px;
+    font-size: .82rem;
+    line-height: 1.55;
+}
+.house-riddle-card {
+    margin: 18px 0;
+    border: 1px solid #ead4e2;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #fff9fd, #f3efff);
+    padding: 16px;
+}
+.house-riddle-card h3 { margin: 0 0 6px; color: #9c5879; }
+.house-riddle-card > p:first-of-type { color: #71566b; line-height: 1.55; }
+.house-riddle-form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 9px; }
+.house-riddle-form .field-label { grid-column: 1 / -1; margin-bottom: -6px; }
+.house-riddle-form input,
+.house-search {
+    min-width: 0;
+    border: 1px solid #e5cad9;
+    border-radius: 12px;
+    background: #fff;
+    color: #60485a;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: .85rem;
+    outline: none;
+}
+.house-riddle-form input:focus,
+.house-search:focus { border-color: #cb7aa0; box-shadow: 0 0 0 3px rgba(203,122,160,.14); }
+.house-floors { display: grid; gap: 19px; margin-top: 18px; }
+.house-floor {
+    border: 1px solid #e8d9e3;
+    border-radius: 19px;
+    background: rgba(255,255,255,.69);
+    padding: 15px;
+}
+.house-floor-heading, .house-room-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.house-floor-heading { margin-bottom: 13px; }
+.house-floor-heading h3 { margin: 0; color: #a34f75; }
+.house-floor-count, .house-room-count { color: #9c7c8e; font-size: .74rem; }
+.house-rooms-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.house-room {
+    min-width: 0;
+    border: 1px solid #efe1e9;
+    border-radius: 15px;
+    background: linear-gradient(155deg, #fff, #fff8fb);
+    padding: 12px;
+}
+.house-room-heading h4 { margin: 0; color: #76566c; font-size: .94rem; }
+.house-placed-decorations { display: flex; gap: 5px; flex-wrap: wrap; margin: 9px 0; }
+.house-placed-item {
+    border: 1px solid #edcede;
+    border-radius: 999px;
+    background: #fff0f6;
+    color: #7d5069;
+    padding: 5px 8px;
+    font: inherit;
+    font-size: .68rem;
+    cursor: pointer;
+}
+.house-search-label { display: block; margin: 9px 0 5px; color: #8f617b; font-size: .72rem; font-weight: 650; }
+.house-search { width: 100%; box-sizing: border-box; }
+.house-decoration-results { display: grid; gap: 5px; margin-top: 8px; }
+.house-decoration-choice {
+    display: grid;
+    grid-template-columns: 27px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    border: 1px solid #efdfE8;
+    border-radius: 10px;
+    background: #fff;
+    color: #76596a;
+    padding: 7px;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s ease, transform .15s ease;
+}
+.house-decoration-choice:hover:not(:disabled) { background: #fff0f6; transform: translateX(2px); }
+.house-decoration-choice:disabled { cursor: not-allowed; opacity: .62; }
+.house-decoration-icon { text-align: center; font-size: 1.05rem; }
+.house-decoration-label { overflow: hidden; font-size: .68rem; line-height: 1.35; text-overflow: ellipsis; }
+.house-decoration-badge { color: #a66c8b; font-size: .59rem; white-space: nowrap; }
+.house-decoration-choice.is-luxury { border-color: #e6d09e; background: linear-gradient(120deg, #fffdf1, #fff8fc); }
+.house-decoration-choice.is-luxury .house-decoration-badge { color: #ad8741; }
+.house-search-empty, .house-floor-locked {
+    margin: 5px 0 0;
+    border: 1px dashed #e5d2df;
+    border-radius: 12px;
+    background: #fff9fc;
+    color: #8c7081;
+    padding: 12px;
+    font-size: .8rem;
+    line-height: 1.5;
+}
+.house-floor-locked { text-align: center; padding: 19px 12px; }
+.pet-expression-bubble {
+    position: absolute;
+    top: -8px;
+    right: 15%;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 2px solid rgba(255,255,255,.9);
+    border-radius: 50%;
+    background: #fff;
+    font-size: 1.65rem;
+    box-shadow: 0 6px 16px rgba(112, 68, 96, .16);
+    animation: pet-expression-pop .5s cubic-bezier(.2,1.5,.4,1) both;
+}
+@keyframes pet-expression-pop { from { opacity: .3; transform: scale(.65) rotate(-10deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+.pet-mouth-sad, .pet-face-tears { display: none; }
+.pet-figure[data-expression="sad"] .pet-mouth-smile,
+.pet-figure[data-expression="crying"] .pet-mouth-smile,
+.pet-figure[data-expression="thin"] .pet-mouth-smile,
+.pet-figure[data-expression="chubby"] .pet-mouth-smile { display: none; }
+.pet-figure[data-expression="sad"] .pet-mouth-sad,
+.pet-figure[data-expression="crying"] .pet-mouth-sad,
+.pet-figure[data-expression="thin"] .pet-mouth-sad,
+.pet-figure[data-expression="chubby"] .pet-mouth-sad { display: block; }
+.pet-figure[data-expression="crying"] .pet-face-tears { display: block; }
+.pet-figure[data-expression="sleepy"] .pet-eye { transform: scaleY(.2); transform-box: fill-box; transform-origin: center; }
+@media (max-width: 700px) {
+    .house-progress-grid, .house-rooms-grid { grid-template-columns: minmax(0, 1fr); }
+    .house-riddle-form { grid-template-columns: minmax(0, 1fr); }
+    .house-riddle-form .field-label { grid-column: auto; }
+    .garden-count { width: 100%; margin-right: 0; text-align: center; }
+    .garden-bed { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pet-expression-bubble, .garden-flower, .house-decoration-choice, .diary-reaction-btn { animation: none; transition: none; }
 }

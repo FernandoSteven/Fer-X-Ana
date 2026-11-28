@@ -52,6 +52,17 @@ El límite de los videos es 50 MB por archivo. Las fotos se optimizan antes de s
 
 ## Activar el historial de respuestas del cachorro
 
-Después de ejecutar supabase/add-gallery-and-pet.sql, ejecuta supabase/add-pet-answer-history.sql en Supabase SQL Editor. Para activar las cinco preguntas diarias y las dos respuestas de cada una, ejecuta luego supabase/expand-pet-daily-questions.sql. La página conserva las respuestas anteriores y las muestra en el historial; cada pregunta completada por ambos entrega una porción de comida, hasta cinco por día. Cada respuesta pide el nombre de quien respondió, pero el sitio no puede verificar la identidad sin cuentas.
+Después de ejecutar supabase/add-gallery-and-pet.sql, ejecuta supabase/add-pet-answer-history.sql en Supabase SQL Editor. Para activar las cinco preguntas diarias y las dos respuestas de cada una, ejecuta luego supabase/expand-pet-daily-questions.sql. La página conserva las respuestas anteriores y las muestra en el historial; cada pregunta completada por ambos entrega una porción de comida, hasta cinco por día, pero el cachorro puede comer todas las porciones acumuladas sin límite de comidas diarias. Cada respuesta pide el nombre de quien respondió, pero el sitio no puede verificar la identidad sin cuentas.
 
-Para activar el traje de estudioso en una base de datos existente, ejecuta supabase/add-pet-scholar-outfit.sql en Supabase SQL Editor. Para el botón de ejercicio diario y el peso sin límite máximo, ejecuta también supabase/add-pet-exercise-and-weight-range.sql. La mascota pierde un poquito de peso por cada ejercicio y solo puede ejercitarse una vez al día. Su globo cambia de frase cada cuatro horas entre 7,920 combinaciones cariñosas; al superar 20 kg o bajar de 3 kg, muestra una alerta amorosa, sin limitar su peso. Al comer o ejercitarse, se anima durante cinco segundos.
+Para activar el traje de estudioso en una base de datos existente, ejecuta supabase/add-pet-scholar-outfit.sql en Supabase SQL Editor. Para el botón de ejercicio diario y el peso sin límite máximo, ejecuta también supabase/add-pet-exercise-and-weight-range.sql. La mascota pierde un poquito de peso por cada ejercicio y solo puede ejercitarse una vez al día. Su globo cambia de frase cada cuatro horas entre 7,920 combinaciones cariñosas; al superar 20 kg o bajar de 3 kg, muestra una alerta amorosa, sin limitar su peso. Al comer o ejercitarse, se anima durante cinco segundos. Para habilitar Maid kawaii, pañuelito, orejitas de gato, smoking, berenjena, Pou y siete escenarios compartidos, ejecuta supabase/add-pet-outfits-and-scenes.sql. Cada atuendo y escenario se guarda para ambos.
+
+
+## Jardín y casa virtual
+
+Al terminar las migraciones de recuerdos, galería e historial del cachorro, ejecuta una vez `supabase/add-virtual-garden-house.sql` en Supabase SQL Editor. Activa las reacciones del diario, el jardín compartido, la casa virtual y el nuevo escenario de atardecer.
+
+- Cada entrada nueva del diario planta una flor. La pala permite quitar una flor y restaurar la última retirada; también se plantan flores para entradas anteriores.
+- El jardín reproduce música ambiental suave cuando se toca su botón. Los botones tienen tres sonidos cortos, y su interruptor permite apagarlos en cada dispositivo.
+- Cada habitación cuenta con un buscador y un catálogo de 12,288 decoraciones. El lujo se desbloquea al resolver el acertijo diario, registrar tres recuerdos o alcanzar 10 kg con el cachorro; al desbloquearse, queda permanente.
+- El segundo piso abre al colocar 12 objetos en la planta baja; el tercero requiere 12 objetos en cada piso anterior. El contenido de la casa y el jardín es compartido.
+- Cualquier visitante puede reaccionar a publicaciones del diario y cualquiera puede administrar las flores y la casa, con el acceso público que eligieron para el sitio.
