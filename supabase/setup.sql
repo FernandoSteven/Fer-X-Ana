@@ -8,6 +8,7 @@ create table if not exists public.memories (
     content text not null,
     song_url text,
     image_path text,
+    reactions jsonb not null default '{}'::jsonb,
     created_at timestamptz not null default now(),
     constraint memories_content_length_check check (
         char_length(btrim(content)) > 0 and char_length(content) <= 3000
@@ -55,7 +56,7 @@ revoke all on table public.memories from public, anon, authenticated;
 grant select, delete on table public.memories to anon, authenticated;
 grant insert (kind, title, content, song_url, image_path)
     on table public.memories to anon, authenticated;
-grant update (title, content, song_url, image_path)
+grant update (title, content, song_url, image_path, reactions)
     on table public.memories to anon, authenticated;
 
 drop policy if exists "Anyone can read shared memories" on public.memories;
@@ -82,6 +83,35 @@ create policy "Anyone can delete shared memories"
     on public.memories for delete
     to anon, authenticated
     using (true);
+
+
+
+-- Suma reacciones al diario de forma atómica, incluso si varias personas reaccionan juntas.
+create or replace function public.add_diary_reaction(p_memory_id uuid, p_emoji text)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+    updated_reactions jsonb;
+begin
+    if p_emoji is null or p_emoji not in ('🤍', '🥰', '😂', '🥺', '🌷') then
+        raise exception 'Reacción no permitida';
+    end if;
+    update public.memories
+    set reactions = jsonb_set(
+        coalesce(reactions, '{}'::jsonb), array[p_emoji],
+        to_jsonb(coalesce((reactions ->> p_emoji)::integer, 0) + 1), true
+    )
+    where id = p_memory_id and kind = 'diary'
+    returning reactions into updated_reactions;
+    if updated_reactions is null then raise exception 'No se encontró el registro del diario'; end if;
+    return updated_reactions;
+end;
+$$;
+revoke all on function public.add_diary_reaction(uuid, text) from public;
+grant execute on function public.add_diary_reaction(uuid, text) to anon, authenticated;
 
 -- El bucket público acepta fotos JPEG de hasta 1 MB.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

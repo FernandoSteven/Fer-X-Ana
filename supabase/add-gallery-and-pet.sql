@@ -50,13 +50,15 @@ create table if not exists public.shared_pet (
     last_answered_on date,
     last_answer text not null default '',
     outfit text not null default 'none',
+    scene text not null default 'garden',
     created_at timestamptz not null default now(),
     constraint shared_pet_name_check check (
         char_length(btrim(name)) between 1 and 24
     ),
     constraint shared_pet_food_check check (food_count >= 0),
     constraint shared_pet_answer_check check (char_length(last_answer) <= 500),
-    constraint shared_pet_outfit_check check (outfit in ('none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar'))
+    constraint shared_pet_outfit_check check (outfit in ('none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou')),
+    constraint shared_pet_scene_check check (scene in ('garden', 'beach', 'forest', 'sunset', 'clouds', 'cafe', 'flower-field'))
 );
 
 insert into public.shared_pet (id) values (1)
