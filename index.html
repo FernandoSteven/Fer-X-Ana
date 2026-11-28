@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Sacramento&display=swap" rel="stylesheet">
     
     <!-- Vinculación CSS -->
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -457,14 +457,14 @@
             <section class="card garden-card" aria-labelledby="garden-title">
                 <span class="section-kicker">Un recuerdo, una flor; cada emoción hace crecer su jardín</span>
                 <h2 id="garden-title">Jardín virtual 🌷</h2>
-                <p>Cada registro del diario hace crecer una flor. Selecciónenla para leer su recuerdo; algunas flores pedirán agua cada día. También pueden quitar flores con la pala y restaurar la última retirada.</p>
+                <p>Cada registro del diario hace crecer una flor. Selecciónenla para leer su recuerdo; cuando alguna pida agua, pulsen «Elegir flor para regar» y después toquen esa flor. También pueden quitar flores con la pala y restaurar la última retirada.</p>
                 <div class="garden-toolbar">
                     <span id="garden-count" class="garden-count">Cargando sus flores…</span>
                     <button id="garden-music-toggle" class="action-btn garden-music-btn" type="button" aria-pressed="false">Música tranquila del jardín: apagada ♫</button>
                     <button id="garden-shovel" class="memory-action-btn" type="button" disabled>Usar la pala 🪏</button>
                     <button id="garden-restore" class="memory-action-btn" type="button" disabled>Restaurar la última flor ↶</button>
                     <button id="garden-show-message" class="memory-action-btn" type="button" disabled>Mostrar mensaje 💌</button>
-                    <button id="garden-water" class="memory-action-btn" type="button" disabled>Todas hidratadas hoy 🌿</button>
+                    <button id="garden-water" class="memory-action-btn garden-water" type="button" aria-pressed="false" disabled>Elegir flor para regar 💧</button>
                 </div>
                 <p id="garden-status" class="form-status" role="status" aria-live="polite"></p>
                 <aside id="garden-memory-message" class="garden-memory-message" aria-live="polite" hidden>
@@ -473,11 +473,11 @@
                     <p id="garden-memory-content"></p>
                 </aside>
                 <div id="garden-bed" class="garden-landscape" aria-label="Vista de su jardín compartido">
-                    <span class="garden-sun" aria-hidden="true">☀️</span>
-                    <span class="garden-cloud garden-cloud-one" aria-hidden="true">☁️</span>
-                    <span class="garden-cloud garden-cloud-two" aria-hidden="true">☁️</span>
-                    <span class="garden-butterfly garden-butterfly-one" aria-hidden="true">🦋</span>
-                    <span class="garden-butterfly garden-butterfly-two" aria-hidden="true">🦋</span>
+                    <span class="garden-sun" aria-hidden="true"></span>
+                    <span class="garden-cloud garden-cloud-one" aria-hidden="true"></span>
+                    <span class="garden-cloud garden-cloud-two" aria-hidden="true"></span>
+                    <span class="garden-butterfly garden-butterfly-one" aria-hidden="true"></span>
+                    <span class="garden-butterfly garden-butterfly-two" aria-hidden="true"></span>
                     <div class="garden-hill garden-hill-back" aria-hidden="true"></div>
                     <div class="garden-hill garden-hill-front" aria-hidden="true"></div>
                     <div class="garden-fence" aria-hidden="true"><span>♡</span><span>♡</span><span>♡</span><span>♡</span><span>♡</span><span>♡</span><span>♡</span></div>
@@ -492,7 +492,7 @@
             <section class="card house-card" aria-labelledby="house-title">
                 <span class="section-kicker">Una casa compartida que crece con sus recuerdos</span>
                 <h2 id="house-title">Casa virtual 🏡</h2>
-                <p>Empiezan con una casa acogedora y vacía. Cada habitación empieza vacía y tiene miles de objetos para combinar, desde cojines florales hasta lámparas mágicas.</p>
+                <p>Recorran su casita como un pequeño juego: entren a cada habitación, llenen sus recuerdos y construyan los sueños de los dos.</p>
                 <div class="house-progress-grid">
                     <p id="house-luxury-progress" class="house-progress">Cargando metas de lujo…</p>
                     <p id="house-floor-progress" class="house-progress">Cargando progreso de los pisos…</p>
@@ -507,18 +507,71 @@
                     </form>
                     <p id="house-riddle-status" class="form-status" role="status" aria-live="polite"></p>
                 </section>
-                <p class="helper-text">Cada habitación tiene un buscador propio para encontrar entre más de 12,000 decoraciones. Los objetos de lujo se desbloquean al resolver un acertijo, escribir tres recuerdos o cuidar a su cachorro hasta 10 kg.</p>
+                <p class="helper-text">Hay 35,840 combinaciones de decoración con dibujos propios y objetos para sala, cocina, baño, dormitorio y más. El lujo se desbloquea con el acertijo o sus metas compartidas.</p>
                 <p id="house-status" class="form-status" role="status" aria-live="polite"></p>
+                <section class="house-exterior" aria-labelledby="house-exterior-title">
+                    <div class="house-exterior-heading">
+                        <div><span class="section-kicker">Su pequeño mundo</span><h3 id="house-exterior-title">La casita de Anita y Fernando</h3><p>Toca una puerta para entrar. Cada visita deja un poquito más de ustedes en casa.</p></div>
+                        <span class="house-exterior-heart" aria-hidden="true">♡</span>
+                    </div>
+                    <div class="house-exterior-stage">
+                        <svg class="house-facade-art" viewBox="0 0 900 440" role="img" aria-labelledby="house-facade-title house-facade-desc">
+                            <title id="house-facade-title">Casa ilustrada de Anita y Fernando</title>
+                            <desc id="house-facade-desc">Una casa cálida con techo rosado, ventanas iluminadas, puerta azul, jardín y un camino de piedra.</desc>
+                            <defs>
+                                <linearGradient id="cottage-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8ddf2"/><stop offset="1" stop-color="#e8f4ef"/></linearGradient>
+                                <linearGradient id="cottage-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e9"/><stop offset="1" stop-color="#f2d9c4"/></linearGradient>
+                                <linearGradient id="cottage-roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d88ca0"/><stop offset="1" stop-color="#965771"/></linearGradient>
+                                <linearGradient id="cottage-window" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f4b876"/></linearGradient>
+                                <filter id="cottage-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#775c65" flood-opacity=".22"/></filter>
+                            </defs>
+                            <rect width="900" height="440" rx="28" fill="url(#cottage-sky)"/>
+                            <circle cx="735" cy="79" r="42" fill="#ffe8a3" opacity=".95"/><circle cx="735" cy="79" r="54" fill="#fff6d5" opacity=".22"/>
+                            <path d="M0 288 Q140 201 300 280 Q477 185 624 268 Q770 192 900 258 L900 440 L0 440Z" fill="#b2dca0"/>
+                            <path d="M0 326 Q180 265 354 330 Q540 272 716 326 Q825 290 900 320 L900 440 L0 440Z" fill="#83c184"/>
+                            <path d="M398 440 Q433 374 445 326 Q457 280 490 278 Q528 294 512 344 Q497 392 535 440Z" fill="#e9d4ad" opacity=".95"/>
+                            <g filter="url(#cottage-shadow)">
+                                <path d="M251 183 L450 55 L649 183 L631 208 L450 96 L269 208Z" fill="url(#cottage-roof)" stroke="#75465c" stroke-width="7" stroke-linejoin="round"/>
+                                <path d="M287 180 L450 77 L613 180 L613 348 L287 348Z" fill="url(#cottage-wall)" stroke="#a27370" stroke-width="5"/>
+                                <path d="M267 183 L450 70 L633 183" fill="none" stroke="#f4c4c5" stroke-width="8" stroke-linecap="round"/>
+                                <rect x="332" y="207" width="93" height="90" rx="5" fill="url(#cottage-window)" stroke="#fff9eb" stroke-width="9"/>
+                                <path d="M378 208V297 M333 252H424" stroke="#fff9eb" stroke-width="7"/>
+                                <rect x="475" y="207" width="93" height="90" rx="5" fill="url(#cottage-window)" stroke="#fff9eb" stroke-width="9"/>
+                                <path d="M521 208V297 M476 252H567" stroke="#fff9eb" stroke-width="7"/>
+                                <path d="M423 348V270 Q423 244 450 244 Q477 244 477 270V348Z" fill="#6d8290" stroke="#fff5e4" stroke-width="7"/>
+                                <circle cx="464" cy="306" r="4" fill="#f9d77f"/>
+                                <path d="M414 348H486" stroke="#8e655d" stroke-width="8"/>
+                                <path d="M320 300H437 M463 300H580" stroke="#f5bb6f" stroke-width="5" opacity=".75"/>
+                                <path d="M333 190H425 M475 190H566" stroke="#bd7186" stroke-width="7" stroke-linecap="round"/>
+                            </g>
+                            <g fill="#fff5e5" stroke="#9b6b6c" stroke-width="3"><path d="M271 330H329V351H271Z"/><path d="M571 330H629V351H571Z"/></g>
+                            <g fill="#e98e9b"><circle cx="282" cy="325" r="8"/><circle cx="300" cy="319" r="9"/><circle cx="317" cy="327" r="8"/><circle cx="585" cy="325" r="8"/><circle cx="603" cy="319" r="9"/><circle cx="620" cy="327" r="8"/></g>
+                            <g fill="#fff1ce"><circle cx="281" cy="94" r="5"/><circle cx="613" cy="94" r="5"/><circle cx="450" cy="37" r="5"/></g>
+                            <g fill="#6fa76b"><path d="M105 367Q112 292 160 283Q164 342 120 376Z"/><path d="M142 370Q155 302 199 301Q190 351 151 382Z"/><path d="M692 365Q704 285 752 280Q751 339 709 374Z"/><path d="M728 375Q744 310 789 305Q781 355 739 385Z"/></g>
+                            <g fill="#d981a0"><circle cx="126" cy="335" r="12"/><circle cx="174" cy="332" r="12"/><circle cx="718" cy="332" r="12"/><circle cx="767" cy="340" r="12"/></g>
+                            <g fill="#fff3d6"><path d="M126 319L131 330L143 331L134 339L137 351L126 345L115 351L118 339L109 331L121 330Z"/><path d="M718 316L723 327L735 328L726 336L729 348L718 342L707 348L710 336L701 328L713 327Z"/></g>
+                        </svg>
+                        <span class="house-firefly firefly-one" aria-hidden="true"></span><span class="house-firefly firefly-two" aria-hidden="true"></span><span class="house-firefly firefly-three" aria-hidden="true"></span>
+                    </div>
+                    <div class="house-door-grid" aria-label="Entradas de la casa">
+                        <button type="button" class="house-door-button" data-house-door="ground:sala"><span class="door-symbol door-symbol-sala" aria-hidden="true"></span>Sala de nosotros</button>
+                        <button type="button" class="house-door-button" data-house-door="ground:recuerdos"><span class="door-symbol door-symbol-memory" aria-hidden="true"></span>Habitación de recuerdos</button>
+                        <button type="button" class="house-door-button" data-house-door="ground:cocina"><span class="door-symbol door-symbol-kitchen" aria-hidden="true"></span>Cocina</button>
+                        <button type="button" class="house-door-button" data-house-door="upper:suenos"><span class="door-symbol door-symbol-dream" aria-hidden="true"></span>Habitación de sueños</button>
+                        <button type="button" class="house-door-button" data-house-door="ground:jardin"><span class="door-symbol door-symbol-garden" aria-hidden="true"></span>Jardín de recuerdos</button>
+                        <button type="button" class="house-door-button is-secret" data-house-door="attic:secreto"><span class="door-symbol door-symbol-secret" aria-hidden="true"></span>Habitación secreta · resolver acertijo</button>
+                    </div>
+                </section>
                 <div class="house-world" aria-label="Vista de la casa compartida">
                     <div class="house-roof-scene" aria-hidden="true"><span>♡</span><span class="house-roof-name">Su hogar de ensueño</span><span>♡</span></div>
                     <div id="house-floors" class="house-floors" aria-live="polite"></div>
-                    <div class="house-foundation" aria-hidden="true"><span>🏡</span><span>Un hogar hecho de sus recuerdos</span><span>✨</span></div>
+                    <div class="house-foundation" aria-hidden="true"><span class="house-foundation-home"></span><span>Un hogar hecho de sus recuerdos</span><span class="house-foundation-spark"></span></div>
                 </div>
             </section>
         </div>
     </div>
     <!-- Vinculación con el archivo JS -->
     <script src="config.js"></script>
-    <script src="script.js?v=16"></script>
+    <script src="script.js?v=20"></script>
 </body>
 </html>

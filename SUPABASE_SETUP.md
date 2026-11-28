@@ -66,6 +66,6 @@ Para habilitar el riego compartido, ejecuta también `supabase/add-garden-wateri
 - Cada entrada nueva del diario planta una flor. La pala permite quitar una flor y restaurar la última retirada; también se plantan flores para entradas anteriores.
 - Seleccionar una flor y pulsar **Mostrar mensaje** abre la entrada del diario que la hizo crecer. **Dar agua** riega las flores que lo están pidiendo.
 - El jardín reproduce música ambiental suave cuando se toca su botón. Los botones tienen tres sonidos cortos, y su interruptor permite apagarlos en cada dispositivo.
-- Cada habitación cuenta con un buscador y un catálogo de 12,288 decoraciones. El lujo se desbloquea al resolver el acertijo diario, registrar tres recuerdos o alcanzar 10 kg con el cachorro; al desbloquearse, queda permanente.
+- La casa incluye 35,840 combinaciones de decoración (35 objetos ilustrados, 16 estilos, 16 colores y 4 acabados), con categorías para recorrer la cocina, la sala, el dormitorio, el baño, el estudio, el comedor, el jardín y entretenimiento. Las habitaciones permiten guardar planes y comidas favoritas dentro del JSON compartido de `virtual_house.decorations`; no se necesita una columna nueva.
 - El segundo piso abre al colocar 12 objetos en la planta baja; el tercero requiere 12 objetos en cada piso anterior. El contenido de la casa y el jardín es compartido.
 - Cualquier visitante puede reaccionar a publicaciones del diario y cualquiera puede administrar las flores y la casa, con el acceso público que eligieron para el sitio.

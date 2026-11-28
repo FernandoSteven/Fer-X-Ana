@@ -1152,6 +1152,7 @@ function renderGallery() {
         card.append(body);
         galleryList.append(card);
     });
+    if (virtualHouse && houseOpenRooms.has('ground:recuerdos')) renderVirtualHouse();
 }
 
 function renderGalleryEditor(item, container) {
@@ -2550,7 +2551,9 @@ if (gardenMusicToggle) {
 
 let gardenFlowers = [];
 let gardenShovelMode = false;
+let gardenWaterMode = false;
 let gardenBusy = false;
+let gardenWateringFlowerId = null;
 let selectedGardenFlowerId = null;
 const gardenMemoryCache = new Map();
 const gardenBed = document.getElementById('garden-bed');
@@ -2582,6 +2585,53 @@ function gardenWaterHash(flowerId, day) {
     return hash >>> 0;
 }
 
+function createGardenFlowerArtwork(color, variety) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 120');
+    svg.setAttribute('class', 'garden-flower-art');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const bloomColor = color || '#e783a8';
+    const lightColor = houseMixColor(bloomColor, '#fff7f5', .42);
+    const deepColor = houseMixColor(bloomColor, '#743f65', .25);
+    const add = (tag, attrs) => {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+        svg.append(node);
+        return node;
+    };
+    add('path', { d: 'M50 55 C48 72 54 91 49 111', fill: 'none', stroke: '#4f9860', 'stroke-width': 5, 'stroke-linecap': 'round' });
+    add('path', { d: 'M49 87 C31 68 19 76 24 87 C31 95 43 93 50 94 Z', fill: '#88c477', stroke: '#4c965e', 'stroke-width': 1.8 });
+    add('path', { d: 'M51 99 C69 79 81 87 76 98 C69 105 58 103 50 105 Z', fill: '#9ad17b', stroke: '#4c965e', 'stroke-width': 1.8 });
+    if (variety % 5 === 0) {
+        for (let petal = 0; petal < 8; petal += 1) {
+            add('ellipse', { cx: 50, cy: 28, rx: 7.5, ry: 14, fill: petal % 2 ? lightColor : bloomColor, stroke: deepColor, 'stroke-width': 1.3, transform: 'rotate(' + (petal * 45) + ' 50 42)' });
+        }
+        add('circle', { cx: 50, cy: 42, r: 8, fill: '#f4ce69', stroke: '#bd8944', 'stroke-width': 1.4 });
+        add('circle', { cx: 47, cy: 40, r: 1.6, fill: '#fff8da' });
+    } else if (variety % 5 === 1) {
+        add('path', { d: 'M50 53 C36 43 34 28 40 20 C45 16 48 23 50 29 C53 18 58 16 62 22 C67 32 63 45 50 53 Z', fill: bloomColor, stroke: deepColor, 'stroke-width': 2 });
+        add('path', { d: 'M50 50 Q46 36 48 25 M51 49 Q59 35 60 25', fill: 'none', stroke: lightColor, 'stroke-width': 2, 'stroke-linecap': 'round' });
+    } else if (variety % 5 === 2) {
+        [[42, 36], [51, 32], [59, 38], [54, 47], [44, 46]].forEach(([cx, cy], petal) => add('ellipse', { cx, cy, rx: 9, ry: 11, fill: petal % 2 ? lightColor : bloomColor, stroke: deepColor, 'stroke-width': 1.5, transform: 'rotate(' + (petal * 25 - 30) + ' ' + cx + ' ' + cy + ')' }));
+        add('circle', { cx: 50, cy: 40, r: 6, fill: '#f6d16c', stroke: '#bd8944', 'stroke-width': 1.2 });
+        add('path', { d: 'M45 39 Q50 34 55 40 Q50 47 45 39 Z', fill: '#fff0aa', stroke: '#cf9c4c', 'stroke-width': 1 });
+    } else if (variety % 5 === 3) {
+        for (let petal = 0; petal < 5; petal += 1) {
+            add('ellipse', { cx: 50, cy: 29, rx: 10, ry: 18, fill: petal % 2 ? lightColor : bloomColor, stroke: deepColor, 'stroke-width': 1.4, transform: 'rotate(' + (petal * 72) + ' 50 43)' });
+        }
+        add('path', { d: 'M49 43 Q57 38 62 42 Q56 49 50 47', fill: '#f5d16e', stroke: '#b88643', 'stroke-width': 1.3 });
+    } else {
+        for (let petal = 0; petal < 6; petal += 1) {
+            const angle = petal * 60;
+            add('path', { d: 'M50 43 C43 34 40 27 45 22 C50 25 51 31 50 43 Z', fill: petal % 2 ? lightColor : bloomColor, stroke: deepColor, 'stroke-width': 1.3, transform: 'rotate(' + angle + ' 50 43)' });
+        }
+        add('circle', { cx: 50, cy: 43, r: 5, fill: '#f3cd61', stroke: '#b88643', 'stroke-width': 1.1 });
+    }
+    add('circle', { cx: 27, cy: 23, r: 2, fill: '#fffdf0', opacity: '.9' });
+    return svg;
+}
+
 function gardenFlowersToWater() {
     const today = petDayKey();
     const available = gardenFlowers.filter(flower => !flower.removed_at && flower.watered_on !== today);
@@ -2595,6 +2645,8 @@ function gardenFlowersToWater() {
 
 function renderGarden() {
     if (!gardenBed || !gardenPlants) return;
+    gardenBed.classList.toggle('is-watering', gardenWaterMode);
+    gardenBed.classList.toggle('is-shoveling', gardenShovelMode);
     const visibleFlowers = gardenFlowers.filter(flower => !flower.removed_at);
     const removedFlowers = gardenFlowers.filter(flower => flower.removed_at);
     const flowersToWater = gardenFlowersToWater();
@@ -2612,8 +2664,9 @@ function renderGarden() {
     if (gardenShowMessageButton) gardenShowMessageButton.disabled = gardenBusy || !selectedFlower;
     if (gardenWaterButton) {
         gardenWaterButton.disabled = gardenBusy || flowersToWater.length === 0;
+        gardenWaterButton.setAttribute('aria-pressed', String(gardenWaterMode));
         gardenWaterButton.textContent = flowersToWater.length
-            ? 'Dar agua a ' + flowersToWater.length + (flowersToWater.length === 1 ? ' flor 💧' : ' flores 💧')
+            ? gardenWaterMode ? 'Ahora elige una flor sedienta 💧' : 'Elegir flor para regar 💧'
             : 'Todas hidratadas hoy 🌿';
     }
     if (gardenShovelButton) {
@@ -2626,22 +2679,32 @@ function renderGarden() {
         item.type = 'button';
         const needsWater = flowersToWaterIds.has(flower.id);
         const isSelected = flower.id === selectedGardenFlowerId;
-        item.className = 'garden-flower' + (needsWater ? ' needs-water' : '') + (isSelected ? ' is-selected' : '');
+        item.className = 'garden-flower' + (needsWater ? ' needs-water' : '') + (isSelected ? ' is-selected' : '') + (flower.id === gardenWateringFlowerId ? ' is-watering' : '');
         item.style.setProperty('--flower-color', flower.color || '#e783a8');
         item.disabled = gardenBusy;
         const memory = gardenMemoryForFlower(flower);
         const flowerName = 'Flor de recuerdo ' + (memory && memory.title ? memory.title : index + 1);
         item.setAttribute('aria-label', gardenShovelMode ? 'Quitar ' + flowerName : flowerName + (needsWater ? ', necesita agua' : ', selecciona para ver el mensaje'));
         item.setAttribute('aria-pressed', String(isSelected));
-        item.title = gardenShovelMode ? 'Retirar esta flor con la pala' : needsWater ? 'Necesita agua hoy; selecciónala para ver su recuerdo' : 'Seleccionar y mostrar el recuerdo que hizo crecer esta flor';
+        item.title = gardenShovelMode ? 'Retirar esta flor con la pala' : gardenWaterMode ? (needsWater ? 'Tócala para regarla' : 'Esta flor no necesita agua hoy') : needsWater ? 'Necesita agua hoy; selecciónala para ver su recuerdo' : 'Seleccionar y mostrar el recuerdo que hizo crecer esta flor';
         const bloom = document.createElement('span');
         bloom.className = 'garden-flower-bloom';
-        bloom.textContent = ['🌷', '🌼', '🌸', '🌺', '💐'][index % 5];
+        bloom.append(createGardenFlowerArtwork(flower.color, index));
         const label = document.createElement('span');
         label.className = 'garden-flower-label';
-        label.textContent = needsWater ? 'Pide agua 💧' : 'Recuerdo ' + (index + 1);
+        label.textContent = gardenWaterMode ? (needsWater ? 'Tócame 💧' : 'Está feliz 🌿') : needsWater ? 'Pide agua 💧' : 'Recuerdo ' + (index + 1);
         item.append(bloom, label);
         item.addEventListener('click', () => {
+            if (gardenWaterMode && !gardenShovelMode) {
+                if (!needsWater) {
+                    selectedGardenFlowerId = flower.id;
+                    setStatus(gardenStatus, 'Esta flor está hidratada; elijan una que pida agua 💧');
+                    renderGarden();
+                    return;
+                }
+                waterGardenFlower(flower);
+                return;
+            }
             if (!gardenShovelMode) {
                 selectedGardenFlowerId = flower.id;
                 if (gardenMemoryMessage) gardenMemoryMessage.hidden = true;
@@ -2716,6 +2779,7 @@ function removeGardenFlower(flower) {
 if (gardenShovelButton) {
     gardenShovelButton.addEventListener('click', () => {
         gardenShovelMode = !gardenShovelMode;
+        if (gardenShovelMode) gardenWaterMode = false;
         setStatus(gardenStatus, gardenShovelMode ? 'Ahora toquen la flor que quieren guardar en la pala.' : 'La pala quedó guardada.');
         renderGarden();
     });
@@ -2751,54 +2815,78 @@ if (gardenMemoryClose && gardenMemoryMessage) {
     gardenMemoryClose.addEventListener('click', () => { gardenMemoryMessage.hidden = true; });
 }
 
-if (gardenWaterButton) {
-    gardenWaterButton.addEventListener('click', async () => {
-        if (gardenBusy) return;
-        const flowers = gardenFlowersToWater();
-        if (!flowers.length) return;
-        gardenBusy = true;
+async function waterGardenFlower(flower) {
+    if (gardenBusy || !flower || !gardenFlowersToWater().some(item => item.id === flower.id)) return;
+    gardenBusy = true;
+    gardenWaterMode = false;
+    gardenWateringFlowerId = flower.id;
+    renderGarden();
+    try {
+        const rows = await supabaseRequest('/rest/v1/garden_flowers?id=eq.' + encodeURIComponent(flower.id) + '&removed_at=is.null', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+            body: JSON.stringify({ watered_on: petDayKey() })
+        });
+        const updated = Array.isArray(rows) ? rows[0] : null;
+        if (!updated) throw new Error('Esta flor ya recibió agua desde otro dispositivo. Actualizando el jardín…');
+        gardenFlowers = gardenFlowers.map(item => item.id === updated.id ? updated : item);
+        selectedGardenFlowerId = updated.id;
+        gardenWaterMode = false;
+        setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! 💧🌷');
+    } catch (error) {
+        setStatus(gardenStatus, error.message || 'No se pudo regar la flor.');
+        await loadGardenFlowers();
+    } finally {
+        gardenBusy = false;
+        gardenWateringFlowerId = null;
         renderGarden();
-        try {
-            const ids = flowers.map(flower => encodeURIComponent(flower.id)).join(',');
-            const rows = await supabaseRequest('/rest/v1/garden_flowers?id=in.(' + ids + ')&removed_at=is.null', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-                body: JSON.stringify({ watered_on: petDayKey() })
-            });
-            if (!Array.isArray(rows) || rows.length === 0) throw new Error('Las flores ya recibieron agua desde otro dispositivo. Actualizando el jardín…');
-            const updatedById = new Map(rows.map(flower => [flower.id, flower]));
-            gardenFlowers = gardenFlowers.map(flower => updatedById.get(flower.id) || flower);
-            setStatus(gardenStatus, rows.length === 1 ? '¡Una flor recibió agua y quedó feliz! 💧🌷' : '¡' + rows.length + ' flores recibieron agua y quedaron felices! 💧🌷');
-        } catch (error) {
-            setStatus(gardenStatus, error.message || 'No se pudo regar el jardín.');
-            await loadGardenFlowers();
-        } finally {
-            gardenBusy = false;
-            renderGarden();
-        }
+    }
+}
+
+if (gardenWaterButton) {
+    gardenWaterButton.addEventListener('click', () => {
+        if (gardenBusy || !gardenFlowersToWater().length) return;
+        gardenWaterMode = !gardenWaterMode;
+        if (gardenWaterMode) gardenShovelMode = false;
+        setStatus(gardenStatus, gardenWaterMode ? 'Modo de riego: toca una flor que esté pidiendo agua para regarla 💧' : 'Modo de riego cerrado.');
+        renderGarden();
     });
 }
 
-// El catálogo se genera de forma determinista: 12 objetos × 16 estilos × 16 colores × 4 materiales.
-const houseDecorTypes = [
-    ['Sofá', '🛋️'], ['Sillón', '💺'], ['Alfombra', '🧶'], ['Mesa', '🪑'], ['Lámpara', '💡'], ['Planta', '🪴'],
-    ['Estantería', '📚'], ['Cuadro', '🖼️'], ['Cortinas', '🪟'], ['Cojines', '🛏️'], ['Jarrón', '🏺'], ['Reloj', '🕰️']
-];
+// El catálogo conserva los índices originales y añade objetos ilustrados para toda la casa.
+const houseDecorTypes = ['Sofá', 'Sillón', 'Alfombra', 'Mesa', 'Lámpara', 'Planta', 'Estantería', 'Cuadro', 'Cortinas', 'Cojines', 'Jarrón', 'Reloj', 'Horno', 'Refrigerador', 'Estufa', 'Fregadero', 'Gabinetes', 'Microondas', 'Cama', 'Mesita de noche', 'Armario', 'Escritorio', 'Silla de comedor', 'Silla de escritorio', 'Lavadora', 'Espejo', 'Bañera', 'Lavabo', 'Ducha', 'Televisor', 'Chimenea', 'Candelabro', 'Computadora', 'Piano', 'Planta colgante'];
+const houseDecorGroups = ['Sala', 'Sala', 'Sala', 'Comedor', 'Sala', 'Jardín', 'Estudio', 'Sala', 'Sala', 'Sala', 'Sala', 'Sala', 'Cocina', 'Cocina', 'Cocina', 'Cocina', 'Cocina', 'Cocina', 'Dormitorio', 'Dormitorio', 'Dormitorio', 'Estudio', 'Comedor', 'Estudio', 'Baño', 'Baño', 'Baño', 'Baño', 'Baño', 'Entretenimiento', 'Sala', 'Sala', 'Estudio', 'Entretenimiento', 'Jardín'];
+const houseDecorCategories = ['Todo', 'Sala', 'Cocina', 'Comedor', 'Dormitorio', 'Estudio', 'Baño', 'Entretenimiento', 'Jardín'];
+const houseFeaturedTypeOrder = [0, 12, 18, 21, 22, 29, 5, 16, 26, 33, 24, 30, 13, 15, 20, 32, 25, 34];
+const houseSceneScales = [[1.34, 1.12], [1.06, 1.08], [1.34, .66], [1.2, .86], [.68, 1.16], [.74, 1.2], [1.08, 1.24], [.72, .74], [.88, 1.18], [.78, .78], [.62, .92], [.58, .76], [.78, 1.26], [.76, 1.34], [1.02, 1], [1.22, .88], [1.14, 1.02], [.78, .84], [1.45, 1.16], [.8, .9], [1.08, 1.28], [1.24, .9], [.84, 1.08], [.78, 1.08], [.8, 1.2], [.72, 1.24], [1.38, .82], [.96, .86], [.78, 1.2], [1.22, .88], [1.34, 1.08], [.84, 1.16], [.84, .92], [1.34, .96], [.78, 1.2]];
 const houseDecorStyles = ['romántico', 'campestre', 'japonés', 'minimalista', 'bohemio', 'vintage', 'moderno', 'costero', 'floral', 'nórdico', 'art déco', 'mágico', 'mediterráneo', 'industrial', 'palaciego', 'de ensueño'];
 const houseDecorColors = ['rosa pétalo', 'lavanda', 'menta', 'marfil', 'cielo', 'durazno', 'cereza', 'esmeralda', 'azul noche', 'dorado', 'crema', 'coral', 'lila', 'terracota', 'perla', 'chocolate'];
+const houseDecorColorHex = {
+    'rosa pétalo': '#e66f99', lavanda: '#9d82d0', menta: '#62b99d', marfil: '#ead9b5', cielo: '#68b3d6',
+    durazno: '#ed9a7b', cereza: '#c84b69', esmeralda: '#388f71', 'azul noche': '#586995', dorado: '#c89b43',
+    crema: '#ddc79a', coral: '#e57470', lila: '#bd7db5', terracota: '#b96e55', perla: '#b9bac4', chocolate: '#765044'
+};
+const houseDecorBookColors = ['#b95c71', '#5d9c8c', '#dfb45e', '#7d79af', '#78a8c4', '#c77e62'];
 const houseDecorMaterials = [
     { name: 'de lino', luxury: false }, { name: 'de madera tallada', luxury: false },
     { name: 'de terciopelo', luxury: false }, { name: 'de mármol y oro', luxury: true }
 ];
 const houseDecorationCatalog = [];
-houseDecorTypes.forEach(([type, icon], typeIndex) => {
+houseDecorTypes.forEach((type, typeIndex) => {
     houseDecorStyles.forEach((style, styleIndex) => {
         houseDecorColors.forEach((color, colorIndex) => {
             houseDecorMaterials.forEach((material, materialIndex) => {
                 houseDecorationCatalog.push({
                     id: [typeIndex, styleIndex, colorIndex, materialIndex].join('-'),
                     label: type + ' ' + style + ' ' + color + ' ' + houseDecorMaterials[materialIndex].name,
-                    icon,
+                    group: houseDecorGroups[typeIndex],
+                    typeIndex,
+                    styleIndex,
+                    colorIndex,
+                    colorName: color,
+                    colorHex: houseDecorColorHex[color],
+                    materialIndex,
+                    materialName: material.name,
                     luxury: material.luxury || style === 'palaciego'
                 });
             });
@@ -2807,9 +2895,9 @@ houseDecorTypes.forEach(([type, icon], typeIndex) => {
 });
 
 const houseFloorRooms = [
-    { floor: 1, title: 'Planta baja', key: 'ground', rooms: [['sala', 'Sala de estar'], ['comedor', 'Comedor'], ['cocina', 'Cocina'], ['jardin', 'Jardín de invierno']] },
-    { floor: 2, title: 'Segundo piso', key: 'upper', rooms: [['dormitorio', 'Dormitorio'], ['estudio', 'Estudio'], ['balcon', 'Balcón'], ['lectura', 'Rincón de lectura']] },
-    { floor: 3, title: 'Tercer piso', key: 'attic', rooms: [['cine', 'Cine en casa'], ['suite', 'Suite de sueños'], ['taller', 'Taller creativo'], ['observatorio', 'Observatorio']] }
+    { floor: 1, title: 'Planta baja', key: 'ground', rooms: [['sala', 'Sala de nosotros'], ['recuerdos', 'Habitación de recuerdos'], ['comedor', 'Comedor'], ['cocina', 'Cocina'], ['jardin', 'Jardín de invierno']] },
+    { floor: 2, title: 'Segundo piso', key: 'upper', rooms: [['dormitorio', 'Dormitorio'], ['suenos', 'Habitación de sueños'], ['estudio', 'Estudio'], ['bano', 'Baño'], ['balcon', 'Balcón'], ['lectura', 'Rincón de lectura']] },
+    { floor: 3, title: 'Tercer piso', key: 'attic', rooms: [['cine', 'Cine en casa'], ['suite', 'Suite de sueños'], ['taller', 'Taller creativo'], ['observatorio', 'Observatorio'], ['secreto', 'Habitación secreta']] }
 ];
 const houseRiddles = [
     { question: 'Tiene agujas y no cose; da vueltas y no camina. ¿Qué es?', answers: ['reloj', 'un reloj'] },
@@ -2828,6 +2916,8 @@ const houseRiddles = [
 let virtualHouse = null;
 let houseSaving = false;
 const houseSearchText = new Map();
+const houseSearchCategory = new Map();
+const houseOpenRooms = new Set();
 const houseFloorsContainer = document.getElementById('house-floors');
 const houseStatus = document.getElementById('house-status');
 const houseRiddleText = document.getElementById('house-riddle-text');
@@ -2868,13 +2958,494 @@ function houseLuxuryUnlocked() {
     return Boolean(virtualHouse && (virtualHouse.riddle_solved || virtualHouse.luxury_unlocked)) || diaryCount >= 3 || petWeight >= 10;
 }
 
-function renderHouseSearchResults(floorKey, roomKey, resultBox, queryText, luxuryUnlocked) {
+let houseArtworkSequence = 0;
+const houseSvgNamespace = 'http://www.w3.org/2000/svg';
+
+function houseMixColor(source, target, weight) {
+    const sourceHex = String(source || '#c982a0').replace('#', '');
+    const targetHex = String(target || '#ffffff').replace('#', '');
+    if (sourceHex.length !== 6 || targetHex.length !== 6) return source || '#c982a0';
+    const result = [0, 2, 4].map(offset => {
+        const start = parseInt(sourceHex.slice(offset, offset + 2), 16);
+        const end = parseInt(targetHex.slice(offset, offset + 2), 16);
+        return Math.round(start + (end - start) * weight).toString(16).padStart(2, '0');
+    });
+    return '#' + result.join('');
+}
+
+function createHouseDecorationArtwork(item, className) {
+    const svg = document.createElementNS(houseSvgNamespace, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 90');
+    svg.setAttribute('class', className || 'house-art-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.dataset.material = String(item.materialIndex);
+    svg.dataset.style = String(item.styleIndex);
+
+    const color = item.colorHex || '#d77e9d';
+    const light = houseMixColor(color, '#ffffff', .54);
+    const soft = houseMixColor(color, '#fff8ee', .28);
+    const deep = houseMixColor(color, '#342531', .4);
+    const ink = houseMixColor(color, '#332934', .5);
+    const trim = item.materialIndex === 3 ? '#d8b45d' : item.materialIndex === 1 ? '#936b49' : light;
+    const gradientId = 'house-art-gradient-' + (++houseArtworkSequence);
+    const add = (tag, attributes, parent = svg) => {
+        const node = document.createElementNS(houseSvgNamespace, tag);
+        Object.entries(attributes || {}).forEach(([name, value]) => node.setAttribute(name, String(value)));
+        parent.append(node);
+        return node;
+    };
+    const defs = add('defs', {});
+    const gradient = add('linearGradient', { id: gradientId, x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
+    add('stop', { offset: '0%', 'stop-color': light }, gradient);
+    add('stop', { offset: '48%', 'stop-color': color }, gradient);
+    add('stop', { offset: '100%', 'stop-color': deep }, gradient);
+    const fill = 'url(#' + gradientId + ')';
+    const path = (d, fillColor, stroke = ink, width = 1.5, extra = {}) => add('path', Object.assign({ d, fill: fillColor, stroke, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, extra));
+    const line = (x1, y1, x2, y2, stroke = trim, width = 1.5, extra = {}) => add('path', Object.assign({ d: 'M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2, fill: 'none', stroke, 'stroke-width': width, 'stroke-linecap': 'round' }, extra));
+    const rect = (x, y, width, height, rx, fillColor, stroke = ink, strokeWidth = 1.5, extra = {}) => add('rect', Object.assign({ x, y, width, height, rx, fill: fillColor, stroke, 'stroke-width': strokeWidth }, extra));
+    const ellipse = (cx, cy, rx, ry, fillColor, stroke = ink, strokeWidth = 1.5, extra = {}) => add('ellipse', Object.assign({ cx, cy, rx, ry, fill: fillColor, stroke, 'stroke-width': strokeWidth }, extra));
+    ellipse(60, 82, 42, 4, 'rgba(77,57,68,.15)', 'none', 0);
+
+    switch (item.typeIndex) {
+        case 0: // Sofá
+            rect(23, 61, 8, 17, 3, deep, 'none', 0);
+            rect(89, 61, 8, 17, 3, deep, 'none', 0);
+            path('M21 43 Q18 39 20 31 Q21 24 29 23 L91 23 Q99 24 100 32 L100 48 Z', fill, ink, 2);
+            path('M19 39 Q10 36 10 44 L10 57 Q10 63 17 64 L24 63 L24 42 Z', fill, ink, 2);
+            path('M96 42 L96 63 L103 64 Q110 63 110 57 L110 44 Q110 36 101 39 Z', fill, ink, 2);
+            rect(20, 47, 80, 19, 8, soft, ink, 1.8);
+            rect(27, 46, 29, 17, 6, fill, trim, 1.4);
+            rect(57, 46, 36, 17, 6, fill, trim, 1.4);
+            line(56, 48, 56, 61, ink, 1);
+            line(33, 50, 49, 50, light, 1.2);
+            line(64, 50, 84, 50, light, 1.2);
+            ellipse(42, 55, 1.2, 1.2, trim, 'none', 0);
+            ellipse(74, 55, 1.2, 1.2, trim, 'none', 0);
+            break;
+        case 1: // Sillón
+            rect(36, 63, 7, 14, 3, deep, 'none', 0);
+            rect(77, 63, 7, 14, 3, deep, 'none', 0);
+            path('M34 46 L34 32 Q35 22 45 21 L75 21 Q85 22 86 32 L86 49 Z', fill, ink, 2);
+            path('M33 42 Q24 38 24 47 L24 59 Q25 65 33 65 L39 61 L39 44 Z', fill, ink, 2);
+            path('M81 44 L81 61 L87 65 Q95 65 96 59 L96 47 Q96 38 87 42 Z', fill, ink, 2);
+            rect(34, 47, 52, 17, 7, soft, ink, 1.7);
+            path('M45 31 Q60 25 75 31 L75 43 Q60 48 45 43 Z', light, trim, 1.2);
+            line(45, 50, 75, 50, trim, 1.2);
+            ellipse(60, 37, 2, 2, color, 'none', 0);
+            break;
+        case 2: // Alfombra
+            ellipse(60, 55, 49, 26, fill, ink, 2);
+            ellipse(60, 55, 41, 20, 'none', trim, 2);
+            ellipse(60, 55, 32, 14, 'none', light, 1.4);
+            path('M60 42 C55 48 49 49 48 55 C48 61 56 62 60 68 C64 62 72 61 72 55 C71 49 65 48 60 42 Z', soft, trim, 1.4);
+            [0, 1, 2, 3, 4, 5].forEach(index => {
+                const x = 31 + index * 11;
+                line(x, 36, x + 4, 40, trim, 1.2);
+                line(x + 4, 70, x, 74, trim, 1.2);
+            });
+            break;
+        case 3: // Mesa
+            path('M35 43 L40 73 L47 73 L50 45 Z', deep, ink, 1.5);
+            path('M71 45 L74 73 L81 73 L85 43 Z', deep, ink, 1.5);
+            path('M18 35 Q60 20 102 35 L96 48 Q60 59 24 48 Z', fill, ink, 2);
+            path('M26 38 Q60 27 94 38', 'none', trim, 2);
+            ellipse(60, 38, 28, 5, soft, 'none', 0);
+            line(43, 40, 48, 43, light, 1.2);
+            line(76, 40, 80, 43, light, 1.2);
+            break;
+        case 4: // Lámpara
+            ellipse(60, 39, 31, 30, houseMixColor(color, '#fff4c6', .8), 'none', 0, { opacity: '.42' });
+            path('M39 19 Q60 11 81 19 L73 45 Q60 51 47 45 Z', fill, ink, 1.8);
+            path('M43 21 Q60 16 77 21', 'none', trim, 2);
+            line(60, 46, 60, 69, trim, 4);
+            path('M49 72 Q60 66 71 72 L78 77 Q60 83 42 77 Z', fill, ink, 1.7);
+            ellipse(60, 72, 10, 2.5, soft, trim, 1);
+            line(49, 29, 52, 40, light, 1.2);
+            break;
+        case 5: // Planta
+            path('M43 54 L77 54 L72 78 Q60 83 48 78 Z', fill, ink, 1.8);
+            ellipse(60, 55, 18, 4, soft, trim, 1.4);
+            line(60, 55, 60, 25, '#4b936b', 2.2);
+            path('M59 43 Q38 39 38 27 Q52 27 60 39 Z', houseMixColor(color, '#4e9b6a', .42), '#478e68', 1.2);
+            path('M61 39 Q67 22 83 20 Q84 34 64 43 Z', houseMixColor(color, '#4c9a6a', .35), '#478e68', 1.2);
+            path('M58 32 Q45 21 51 12 Q65 17 61 31 Z', houseMixColor(color, '#65ae70', .38), '#478e68', 1.2);
+            path('M62 49 Q76 38 88 43 Q81 56 62 53 Z', houseMixColor(color, '#58a66c', .36), '#478e68', 1.2);
+            line(52, 59, 68, 59, light, 1.2);
+            break;
+        case 6: // Estantería
+            rect(27, 16, 66, 62, 4, 'none', ink, 3);
+            rect(31, 22, 58, 4, 1, fill, trim, 1);
+            rect(31, 40, 58, 4, 1, fill, trim, 1);
+            rect(31, 59, 58, 4, 1, fill, trim, 1);
+            [0, 1, 2].forEach(row => {
+                const y = 28 + row * 18;
+                for (let index = 0; index < 6; index += 1) {
+                    const bookColor = houseDecorBookColors[(index + row + item.colorIndex) % houseDecorBookColors.length];
+                    const h = 8 + ((index * 3 + row + item.styleIndex) % 7);
+                    rect(34 + index * 9, y + (14 - h), 7, h, 1, bookColor, houseMixColor(bookColor, '#342531', .18), .8);
+                    line(35, y + 12, 39, y + 12, '#fff3dc', .7);
+                }
+            });
+            rect(23, 76, 74, 4, 1, deep, 'none', 0);
+            break;
+        case 7: // Cuadro
+            rect(20, 11, 80, 66, 3, fill, trim, 4);
+            rect(27, 18, 66, 52, 1, '#f9efd9', ink, 1.2);
+            rect(31, 22, 58, 44, 1, houseMixColor(color, '#eaf7ff', .78), 'none', 0);
+            ellipse(74, 33, 8, 8, houseMixColor(color, '#f5d478', .64), 'none', 0);
+            path('M32 57 Q45 40 57 51 Q68 36 88 52 L88 65 L32 65 Z', houseMixColor(color, '#619f7d', .3), 'none', 0);
+            path('M32 61 Q47 51 58 59 Q74 47 88 58 L88 66 L32 66 Z', houseMixColor(color, '#547b97', .25), 'none', 0);
+            if (item.styleIndex % 3 === 0) {
+                ellipse(44, 39, 2, 2, trim, 'none', 0);
+                ellipse(52, 34, 1.5, 1.5, trim, 'none', 0);
+            }
+            break;
+        case 8: // Cortinas
+            line(22, 16, 98, 16, trim, 3);
+            ellipse(20, 16, 3, 3, deep, trim, 1);
+            ellipse(100, 16, 3, 3, deep, trim, 1);
+            path('M28 20 Q42 22 43 29 L43 70 Q34 77 25 72 L28 20 Z', fill, ink, 1.7);
+            path('M92 20 Q78 22 77 29 L77 70 Q86 77 95 72 L92 20 Z', fill, ink, 1.7);
+            path('M33 25 Q38 29 34 67', 'none', light, 1.3);
+            path('M87 25 Q82 29 86 67', 'none', light, 1.3);
+            path('M39 49 Q44 43 48 49 Q44 55 39 49 Z', trim, 'none', 0);
+            path('M81 49 Q76 43 72 49 Q76 55 81 49 Z', trim, 'none', 0);
+            break;
+        case 9: // Cojines
+            path('M26 34 Q28 24 39 25 L81 25 Q92 26 94 35 L91 64 Q88 73 79 73 L40 73 Q28 72 27 63 Z', fill, ink, 2);
+            path('M35 35 Q60 43 85 35 M35 63 Q60 55 85 63', 'none', trim, 1.4);
+            if (item.styleIndex % 4 === 0) {
+                path('M60 41 C56 35 47 39 52 46 L60 53 L68 46 C73 39 64 35 60 41 Z', light, trim, 1.2);
+            } else {
+                path('M60 39 L72 49 L60 59 L48 49 Z', soft, trim, 1.2);
+            }
+            line(34, 30, 38, 35, light, 1.1);
+            line(82, 30, 86, 35, light, 1.1);
+            break;
+        case 10: // Jarrón
+            line(60, 49, 43, 21, '#548e66', 1.8);
+            line(60, 49, 58, 14, '#548e66', 1.8);
+            line(60, 49, 77, 20, '#548e66', 1.8);
+            path('M59 36 Q46 31 45 23 Q56 23 60 34 Z', '#73ae76', '#4f8f64', 1);
+            path('M62 32 Q69 22 77 22 Q76 31 63 36 Z', '#7fbb7d', '#4f8f64', 1);
+            [43, 58, 77].forEach((x, index) => {
+                ellipse(x, [20, 13, 19][index], 5, 5, fill, trim, 1);
+                ellipse(x - 1, [19, 12, 18][index], 1.2, 1.2, light, 'none', 0);
+            });
+            path('M48 48 Q44 58 48 74 Q60 82 72 74 Q76 58 72 48 L68 40 L52 40 Z', fill, ink, 2);
+            rect(52, 38, 16, 7, 3, soft, trim, 1.1);
+            line(52, 61, 68, 61, light, 1.2);
+            break;
+        case 11: // Reloj
+            ellipse(60, 46, 34, 34, fill, trim, 4);
+            ellipse(60, 46, 27, 27, '#fff8e9', ink, 1.3);
+            ellipse(60, 46, 2.5, 2.5, trim, ink, .8);
+            for (let mark = 0; mark < 12; mark += 1) {
+                const angle = mark * Math.PI / 6;
+                const outerX = 60 + Math.sin(angle) * 23;
+                const outerY = 46 - Math.cos(angle) * 23;
+                const innerX = 60 + Math.sin(angle) * (mark % 3 === 0 ? 18 : 20);
+                const innerY = 46 - Math.cos(angle) * (mark % 3 === 0 ? 18 : 20);
+                line(innerX, innerY, outerX, outerY, mark % 3 === 0 ? trim : deep, mark % 3 === 0 ? 1.8 : 1);
+            }
+            line(60, 46, 60, 30, ink, 2.1);
+            line(60, 46, 72, 52, ink, 1.8);
+            break;
+        case 12: // Horno con vidrio, mandos y bandejas.
+            rect(34, 13, 52, 65, 7, fill, ink, 2.4);
+            rect(40, 34, 40, 31, 4, deep, ink, 1.4);
+            rect(44, 38, 32, 21, 3, houseMixColor(color, '#f7e8d2', .38), trim, 1.2);
+            line(46, 56, 74, 56, trim, 1.4);
+            [43, 54, 66, 77].forEach(x => ellipse(x, 24, 2.1, 2.1, soft, ink, .8));
+            line(47, 71, 73, 71, light, 1.3);
+            break;
+        case 13: // Refrigerador de dos puertas.
+            rect(37, 10, 46, 70, 6, fill, ink, 2.2);
+            line(39, 38, 81, 38, trim, 1.5);
+            rect(74, 18, 3, 14, 1.5, trim, 'none', 0);
+            rect(74, 46, 3, 23, 1.5, trim, 'none', 0);
+            line(43, 15, 77, 15, light, 1.2);
+            break;
+        case 14: // Estufa compacta con cuatro quemadores.
+            rect(27, 31, 66, 40, 5, fill, ink, 2);
+            rect(32, 56, 56, 11, 2, deep, trim, 1.2);
+            rect(22, 25, 76, 9, 3, soft, ink, 1.7);
+            [[40, 29], [58, 29], [77, 29], [68, 18]].forEach(([x, y]) => {
+                ellipse(x, y, 5, 2.8, 'none', deep, 1.1);
+                ellipse(x, y, 2.3, 1.2, 'none', trim, .8);
+            });
+            [40, 59, 78].forEach(x => ellipse(x, 42, 2, 2, trim, ink, .7));
+            break;
+        case 15: // Fregadero de cocina con grifo curvo.
+            rect(19, 41, 82, 13, 4, fill, ink, 2);
+            rect(28, 53, 64, 23, 3, deep, ink, 1.5);
+            path('M42 40 Q43 24 58 25 Q71 25 69 38', 'none', trim, 3);
+            path('M40 42 Q60 34 80 42 Q78 52 60 52 Q42 52 40 42 Z', soft, ink, 1.3);
+            ellipse(62, 47, 2, 1, trim, 'none', 0);
+            break;
+        case 16: // Gabinetes con puertas, tiradores y cubierta.
+            rect(22, 24, 76, 12, 3, deep, ink, 1.7);
+            rect(24, 38, 72, 36, 3, fill, ink, 2);
+            line(60, 40, 60, 71, trim, 1.2);
+            rect(30, 43, 24, 25, 3, soft, trim, 1.1);
+            rect(66, 43, 24, 25, 3, soft, trim, 1.1);
+            ellipse(51, 55, 1.5, 1.5, trim, 'none', 0);
+            ellipse(69, 55, 1.5, 1.5, trim, 'none', 0);
+            line(28, 28, 92, 28, light, 1.2);
+            break;
+        case 17: // Microondas con ventana y panel de control.
+            rect(23, 26, 75, 43, 7, fill, ink, 2);
+            rect(30, 33, 45, 28, 4, deep, ink, 1.5);
+            rect(34, 37, 36, 20, 3, houseMixColor(color, '#c8e9e9', .46), trim, 1);
+            line(76, 34, 76, 60, trim, 1.2);
+            [39, 48, 57].forEach(y => ellipse(86, y, 2, 2, soft, ink, .7));
+            break;
+        case 18: // Cama con cabecera acolchada y ropa de cama.
+            rect(21, 23, 12, 51, 4, deep, ink, 2);
+            rect(29, 45, 71, 30, 9, fill, ink, 1.8);
+            rect(31, 39, 31, 17, 7, '#fff8ed', trim, 1.2);
+            rect(64, 39, 32, 17, 7, soft, trim, 1.2);
+            path('M32 58 Q60 65 97 57 L93 73 L35 73 Z', fill, ink, 1.2);
+            line(36, 67, 91, 67, light, 1.2);
+            break;
+        case 19: // Mesita con cajón y lámpara de noche.
+            rect(37, 43, 46, 31, 4, fill, ink, 1.8);
+            rect(42, 49, 36, 13, 3, soft, trim, 1.1);
+            ellipse(60, 55, 1.5, 1.5, trim, 'none', 0);
+            rect(43, 72, 6, 7, 2, deep, 'none', 0);
+            rect(71, 72, 6, 7, 2, deep, 'none', 0);
+            path('M49 34 Q60 28 71 34 L67 43 L53 43 Z', light, trim, 1.1);
+            line(60, 43, 60, 47, trim, 2);
+            break;
+        case 20: // Armario alto con puertas dobles.
+            rect(30, 9, 60, 71, 5, fill, ink, 2.2);
+            rect(34, 14, 25, 61, 3, soft, trim, 1.1);
+            rect(61, 14, 25, 61, 3, soft, trim, 1.1);
+            line(60, 13, 60, 76, ink, 1.2);
+            ellipse(55, 45, 1.5, 1.5, trim, 'none', 0);
+            ellipse(65, 45, 1.5, 1.5, trim, 'none', 0);
+            rect(37, 20, 19, 2, 1, light, 'none', 0);
+            break;
+        case 21: // Escritorio con cajones y patas.
+            rect(22, 37, 76, 12, 4, fill, ink, 1.8);
+            path('M31 48 L35 76 L42 76 L44 49 Z', deep, ink, 1.2);
+            path('M77 49 L79 76 L86 76 L90 48 Z', deep, ink, 1.2);
+            rect(25, 49, 21, 21, 3, soft, trim, 1);
+            line(29, 57, 42, 57, trim, 1);
+            ellipse(37, 64, 1.5, 1.5, trim, 'none', 0);
+            path('M48 34 Q60 28 72 34 L72 37 L48 37 Z', light, 'none', 0);
+            break;
+        case 22: // Silla de comedor con respaldo curvo.
+            path('M40 19 Q60 12 80 19 L78 49 L42 49 Z', fill, ink, 2);
+            rect(38, 45, 44, 10, 5, soft, trim, 1.2);
+            path('M42 54 L45 76 L51 76 L53 55 Z', deep, ink, 1.1);
+            path('M67 55 L69 76 L75 76 L78 54 Z', deep, ink, 1.1);
+            path('M46 25 Q60 19 74 25 L73 41 Q60 45 47 41 Z', 'none', light, 1.2);
+            break;
+        case 23: // Silla de escritorio giratoria con ruedas.
+            path('M40 20 Q60 13 80 20 L78 47 L42 47 Z', fill, ink, 2);
+            rect(39, 44, 42, 10, 5, soft, trim, 1.3);
+            line(60, 55, 60, 69, deep, 3);
+            line(42, 69, 78, 69, deep, 3);
+            line(60, 69, 46, 77, deep, 2);
+            line(60, 69, 74, 77, deep, 2);
+            [43, 77, 45, 75].forEach((x, index) => ellipse(x, index < 2 ? 70 : 78, 3, 2, trim, ink, .7));
+            break;
+        case 24: // Lavadora frontal.
+            rect(34, 12, 52, 67, 6, fill, ink, 2.2);
+            rect(40, 18, 40, 10, 2, soft, trim, 1);
+            ellipse(60, 52, 17, 17, deep, ink, 1.4);
+            ellipse(60, 52, 12, 12, houseMixColor(color, '#b7e5e7', .48), trim, 1.4);
+            path('M52 53 Q60 43 68 53 Q62 61 54 59 Z', 'none', light, 1.1);
+            [45, 52, 70].forEach(x => ellipse(x, 23, 1.4, 1.4, trim, 'none', 0));
+            break;
+        case 25: // Espejo oval con marco tallado.
+            path('M60 10 C84 12 92 34 86 53 C81 72 71 81 60 82 C49 81 39 72 34 53 C28 34 36 12 60 10 Z', fill, trim, 3);
+            path('M60 17 C78 18 84 36 79 52 C75 66 68 74 60 75 C52 74 45 66 41 52 C36 36 42 18 60 17 Z', houseMixColor(color, '#e9f8fb', .75), ink, 1.2);
+            path('M48 29 Q58 22 67 27', 'none', '#fff', 2, { opacity: '.76' });
+            break;
+        case 26: // Bañera con patas redondeadas.
+            path('M17 40 Q18 34 27 34 L93 34 Q102 34 103 40 L98 63 Q94 76 82 76 L38 76 Q25 75 21 63 Z', fill, ink, 2);
+            path('M22 42 Q60 48 98 42', 'none', soft, 2);
+            path('M29 74 L27 81 M91 74 L93 81', 'none', trim, 3);
+            line(48, 51, 72, 51, light, 1);
+            break;
+        case 27: // Lavabo de pedestal.
+            path('M29 25 Q60 14 91 25 L88 42 Q60 50 32 42 Z', fill, ink, 1.8);
+            path('M39 43 L81 43 L74 77 L46 77 Z', deep, ink, 1.4);
+            path('M42 29 Q60 23 78 29 Q76 39 60 40 Q44 39 42 29 Z', soft, trim, 1);
+            path('M54 23 Q54 14 62 14 Q69 14 68 22', 'none', trim, 2.2);
+            line(60, 42, 60, 46, trim, 1.3);
+            break;
+        case 28: // Ducha con mampara y rociador.
+            line(38, 15, 38, 74, trim, 3);
+            line(82, 15, 82, 74, trim, 3);
+            line(38, 17, 82, 17, trim, 3);
+            rect(42, 22, 35, 48, 3, houseMixColor(color, '#dff5f7', .72), ink, 1.2, { opacity: '.75' });
+            path('M58 25 Q58 14 70 14 L75 18', 'none', deep, 2.5);
+            line(75, 19, 79, 22, deep, 2);
+            [0, 1, 2, 3].forEach(index => line(70 + index * 3, 27, 68 + index * 3, 32, '#71b8d0', 1));
+            line(32, 76, 89, 76, deep, 2);
+            break;
+        case 29: // Televisor panorámico con base.
+            rect(17, 19, 86, 49, 6, deep, ink, 2.4);
+            rect(22, 24, 76, 39, 3, houseMixColor(color, '#d9f0f5', .64), trim, 1.2);
+            path('M24 54 Q43 37 57 50 Q77 33 96 50 L96 61 L24 61 Z', houseMixColor(color, '#779c8a', .36), 'none', 0);
+            line(60, 68, 60, 76, trim, 2.5);
+            line(44, 77, 76, 77, deep, 2.5);
+            ellipse(94, 22, 1.2, 1.2, '#fff', 'none', 0);
+            break;
+        case 30: // Chimenea con fuego y repisa.
+            rect(25, 24, 70, 52, 5, fill, ink, 2);
+            rect(34, 39, 52, 34, 5, deep, ink, 1.4);
+            path('M60 67 C44 59 55 49 59 43 C62 52 75 55 65 67 Z', '#f4a053', '#bf664b', 1.1);
+            path('M60 67 C54 61 61 57 62 53 C69 60 65 64 60 67 Z', '#ffe07c', 'none', 0);
+            rect(18, 19, 84, 8, 4, soft, trim, 1.3);
+            line(36, 32, 84, 32, light, 1.2);
+            break;
+        case 31: // Candelabro de brazos curvos y luces cálidas.
+            line(60, 12, 60, 27, trim, 2.4);
+            path('M60 26 C48 26 50 38 39 38 C31 38 34 49 27 49 M60 26 C72 26 70 38 81 38 C89 38 86 49 93 49', 'none', trim, 2.5);
+            [27, 60, 93].forEach((x, index) => {
+                line(x, 48, x, 53, trim, 1.5);
+                path('M' + (x - 6) + ' 57 Q' + x + ' 51 ' + (x + 6) + ' 57 L' + (x + 4) + ' 63 L' + (x - 4) + ' 63 Z', houseMixColor(color, '#fff0ad', .64), trim, 1);
+                ellipse(x, 55, 3, 3, '#fff0a7', 'none', 0, { opacity: '.82' });
+            });
+            break;
+        case 32: // Computadora de escritorio con monitor y teclado.
+            rect(28, 13, 64, 44, 5, deep, ink, 2);
+            rect(33, 18, 54, 33, 2, houseMixColor(color, '#d8eff9', .66), trim, 1.2);
+            path('M35 43 Q47 31 59 41 Q73 27 85 40 L85 49 L35 49 Z', houseMixColor(color, '#81b796', .34), 'none', 0);
+            line(60, 57, 60, 68, trim, 2.5);
+            line(48, 69, 72, 69, trim, 2.5);
+            rect(35, 73, 50, 7, 2, fill, ink, 1);
+            [42, 50, 58, 66, 74].forEach(x => line(x, 75, x + 3, 75, light, .7));
+            break;
+        case 33: // Piano de cola compacto con teclas.
+            path('M19 35 Q34 21 51 29 L100 31 L96 50 L83 50 L80 76 L72 76 L70 50 L42 50 L39 76 L31 76 L29 50 L18 50 Z', fill, ink, 2);
+            line(25, 42, 91, 42, trim, 1.2);
+            for (let key = 0; key < 9; key += 1) line(31 + key * 6, 43, 31 + key * 6, 50, '#fff8e8', .8);
+            [36, 48, 60, 72, 84].forEach(x => rect(x, 43, 3, 4, 1, deep, 'none', 0));
+            break;
+        case 34: // Planta colgante con maceta y hojas en cascada.
+            line(60, 7, 60, 25, trim, 2);
+            line(39, 7, 81, 7, trim, 2);
+            path('M42 25 Q60 17 78 25 L74 44 Q60 51 46 44 Z', fill, ink, 1.8);
+            line(60, 44, 60, 68, '#4b936b', 2);
+            path('M59 34 Q43 29 42 18 Q54 18 60 31 Z', '#70b47c', '#478e68', 1.1);
+            path('M61 39 Q72 30 82 32 Q77 44 62 44 Z', '#74ba80', '#478e68', 1.1);
+            path('M59 52 Q45 48 46 39 Q56 40 60 49 Z', '#84c581', '#478e68', 1.1);
+            path('M61 63 Q74 56 80 60 Q72 71 61 67 Z', '#78b979', '#478e68', 1.1);
+            break;
+        default:
+            break;
+    }
+
+    const styleAnchors = [[82, 34], [68, 35], [60, 55], [60, 38], [60, 30], [60, 67], [60, 19], [60, 43], [60, 64], [60, 51], [60, 62], [60, 15], [60, 29], [60, 34], [60, 18], [60, 45], [60, 33], [60, 45], [81, 53], [60, 40], [60, 33], [60, 39], [60, 36], [60, 36], [60, 33], [60, 15], [60, 36], [60, 26], [60, 48], [60, 28], [60, 28], [60, 38], [60, 15], [59, 39], [60, 25]];
+    const anchor = styleAnchors[item.typeIndex];
+    if (anchor) {
+        const [x, y] = anchor;
+        switch (item.styleIndex) {
+            case 0: // Romántico: un pequeño corazón bordado.
+                path('M' + x + ' ' + (y + 4) + ' C' + (x - 1) + ' ' + (y + 2) + ' ' + (x - 5) + ' ' + y + ' ' + (x - 4) + ' ' + (y - 2) + ' C' + (x - 3) + ' ' + (y - 4) + ' ' + x + ' ' + (y - 3) + ' ' + x + ' ' + (y - 1) + ' C' + x + ' ' + (y - 3) + ' ' + (x + 3) + ' ' + (y - 4) + ' ' + (x + 4) + ' ' + (y - 2) + ' C' + (x + 5) + ' ' + y + ' ' + (x + 1) + ' ' + (y + 2) + ' ' + x + ' ' + (y + 4) + ' Z', trim, 'none', 0);
+                break;
+            case 1: // Campestre: una ramita con hojas.
+                line(x, y + 5, x, y - 5, trim, 1.2);
+                path('M' + x + ' ' + y + ' Q' + (x - 7) + ' ' + (y - 1) + ' ' + (x - 5) + ' ' + (y - 5) + ' Q' + (x - 1) + ' ' + (y - 5) + ' ' + x + ' ' + y + ' Z', soft, trim, .8);
+                path('M' + x + ' ' + (y + 2) + ' Q' + (x + 7) + ' ' + (y + 1) + ' ' + (x + 5) + ' ' + (y - 3) + ' Q' + (x + 1) + ' ' + (y - 3) + ' ' + x + ' ' + (y + 2) + ' Z', light, trim, .8);
+                break;
+            case 2: // Japonés: sol naciente.
+                ellipse(x, y - 1, 3.4, 3.4, soft, trim, 1);
+                [-6, -3, 0, 3, 6].forEach(offset => line(x + offset, y - 7, x + offset, y - 5, trim, 1));
+                break;
+            case 3: // Minimalista: líneas limpias.
+                line(x - 5, y - 2, x + 5, y - 2, trim, 1.4);
+                line(x - 3, y + 2, x + 3, y + 2, light, 1.4);
+                break;
+            case 4: // Bohemio: zigzag tejido.
+                path('M' + (x - 6) + ' ' + (y - 3) + ' L' + (x - 2) + ' ' + (y + 2) + ' L' + x + ' ' + (y - 3) + ' L' + (x + 2) + ' ' + (y + 2) + ' L' + (x + 6) + ' ' + (y - 3), 'none', trim, 1.3);
+                line(x - 5, y + 5, x + 5, y + 5, light, .9);
+                break;
+            case 5: // Vintage: medallón con doble borde.
+                ellipse(x, y, 5, 5, 'none', trim, 1.2);
+                ellipse(x, y, 2.2, 2.2, soft, trim, .9);
+                break;
+            case 6: // Moderno: acento geométrico.
+                path('M' + (x - 5) + ' ' + (y + 4) + ' L' + (x - 1) + ' ' + (y - 4) + ' L' + (x + 5) + ' ' + (y - 4), 'none', trim, 1.6);
+                line(x - 1, y + 2, x + 5, y + 2, light, 1.3);
+                break;
+            case 7: // Costero: dos olas.
+                path('M' + (x - 6) + ' ' + (y - 2) + ' Q' + (x - 3) + ' ' + (y - 5) + ' ' + x + ' ' + (y - 2) + ' T' + (x + 6) + ' ' + (y - 2), 'none', light, 1.3);
+                path('M' + (x - 6) + ' ' + (y + 3) + ' Q' + (x - 3) + ' ' + y + ' ' + x + ' ' + (y + 3) + ' T' + (x + 6) + ' ' + (y + 3), 'none', trim, 1.3);
+                break;
+            case 8: // Floral: flor de cuatro pétalos.
+                ellipse(x, y - 3, 1.8, 2.3, soft, trim, .7);
+                ellipse(x + 3, y, 2.3, 1.8, soft, trim, .7);
+                ellipse(x, y + 3, 1.8, 2.3, soft, trim, .7);
+                ellipse(x - 3, y, 2.3, 1.8, soft, trim, .7);
+                ellipse(x, y, 1.4, 1.4, trim, 'none', 0);
+                break;
+            case 9: // Nórdico: rombo sencillo.
+                path('M' + x + ' ' + (y - 5) + ' L' + (x + 4) + ' ' + y + ' L' + x + ' ' + (y + 5) + ' L' + (x - 4) + ' ' + y + ' Z', soft, trim, 1);
+                break;
+            case 10: // Art déco: abanico de líneas doradas.
+                [-5, -2, 2, 5].forEach(offset => line(x, y + 4, x + offset, y - 5, trim, 1));
+                path('M' + (x - 6) + ' ' + (y + 5) + ' Q' + x + ' ' + (y + 2) + ' ' + (x + 6) + ' ' + (y + 5), 'none', trim, 1.2);
+                break;
+            case 11: // Mágico: estrella brillante.
+                path('M' + x + ' ' + (y - 6) + ' L' + (x + 1.8) + ' ' + (y - 1.8) + ' L' + (x + 6) + ' ' + y + ' L' + (x + 1.8) + ' ' + (y + 1.8) + ' L' + x + ' ' + (y + 6) + ' L' + (x - 1.8) + ' ' + (y + 1.8) + ' L' + (x - 6) + ' ' + y + ' L' + (x - 1.8) + ' ' + (y - 1.8) + ' Z', soft, trim, 1);
+                break;
+            case 12: // Mediterráneo: azulejito pintado.
+                rect(x - 5, y - 5, 10, 10, 1, 'none', trim, 1);
+                path('M' + x + ' ' + (y - 3) + ' Q' + (x + 4) + ' ' + y + ' ' + x + ' ' + (y + 3) + ' Q' + (x - 4) + ' ' + y + ' ' + x + ' ' + (y - 3) + ' Z', soft, trim, .8);
+                break;
+            case 13: // Industrial: remaches metálicos.
+                [-5, 0, 5].forEach(offset => ellipse(x + offset, y, 1.4, 1.4, trim, deep, .5));
+                break;
+            case 14: // Palaciego: pequeño emblema real.
+                path('M' + (x - 6) + ' ' + (y - 3) + ' L' + (x - 4) + ' ' + (y + 4) + ' L' + (x + 4) + ' ' + (y + 4) + ' L' + (x + 6) + ' ' + (y - 3) + ' L' + (x + 2) + ' ' + y + ' L' + x + ' ' + (y - 4) + ' L' + (x - 2) + ' ' + y + ' Z', soft, trim, 1);
+                break;
+            default: // De ensueño: luna y destellos.
+                path('M' + (x + 3) + ' ' + (y - 5) + ' Q' + (x - 2) + ' ' + y + ' ' + (x + 3) + ' ' + (y + 5) + ' Q' + (x - 5) + ' ' + (y + 4) + ' ' + (x - 5) + ' ' + y + ' Q' + (x - 4) + ' ' + (y - 5) + ' ' + (x + 3) + ' ' + (y - 5) + ' Z', soft, trim, .9);
+                line(x + 5, y - 5, x + 5, y - 2, trim, 1);
+                line(x + 3.5, y - 3.5, x + 6.5, y - 3.5, trim, 1);
+                break;
+        }
+    }
+
+    if (item.materialIndex === 0 && [0, 1, 8, 9].includes(item.typeIndex)) {
+        path('M34 69 Q60 75 86 69', 'none', light, 1, { 'stroke-dasharray': '2 2', opacity: '.9' });
+    } else if (item.materialIndex === 1 && [0, 1, 3, 6, 7, 11].includes(item.typeIndex)) {
+        path('M31 73 Q48 70 64 73 M69 73 Q78 70 88 73', 'none', '#f0d5a2', 1, { opacity: '.62' });
+    } else if (item.materialIndex === 2 && [0, 1, 8, 9].includes(item.typeIndex)) {
+        path('M27 31 Q31 27 36 28', 'none', '#fff9f4', 1.5, { opacity: '.8' });
+    }
+
+    if ([0, 1, 2, 3, 4, 9, 10, 11].includes(item.typeIndex) && item.materialIndex === 3) {
+        path('M18 76 Q60 84 102 76', 'none', trim, 1.4, { opacity: '.85' });
+    }
+    return svg;
+}
+
+function renderHouseSearchResults(floorKey, roomKey, resultBox, queryText, luxuryUnlocked, category = 'Todo') {
     const query = houseNormalize(queryText);
     const selected = houseRoomItems(floorKey, roomKey);
-    const matches = houseDecorationCatalog.filter(item => {
+    let matches = houseDecorationCatalog.filter(item => {
         if (selected.includes(item.id)) return false;
-        return !query || houseNormalize(item.label).includes(query);
-    }).slice(0, query ? 18 : 10);
+        return (!query || houseNormalize(item.label).includes(query)) && (category === 'Todo' || item.group === category);
+    });
+    if (query) {
+        matches = matches.slice(0, 18);
+    } else {
+        const typeOrder = category === 'Todo'
+            ? houseFeaturedTypeOrder
+            : houseDecorTypes.map((_, index) => index).filter(index => houseDecorGroups[index] === category);
+        matches = typeOrder.map(typeIndex => {
+            const favorite = matches.find(item => item.typeIndex === typeIndex && item.styleIndex === 6 && item.colorIndex === ((typeIndex * 3) % 16) && item.materialIndex === 0);
+            return favorite || matches.find(item => item.typeIndex === typeIndex && item.materialIndex < 3) || matches.find(item => item.typeIndex === typeIndex);
+        }).filter(Boolean).slice(0, category === 'Todo' ? 12 : 12);
+    }
     resultBox.replaceChildren();
     if (!matches.length) {
         const empty = document.createElement('p');
@@ -2887,11 +3458,19 @@ function renderHouseSearchResults(floorKey, roomKey, resultBox, queryText, luxur
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'house-decoration-choice' + (item.luxury ? ' is-luxury' : '');
+        button.style.setProperty('--decor-color', item.colorHex);
         button.disabled = houseSaving || (item.luxury && !luxuryUnlocked);
         button.title = item.luxury && !luxuryUnlocked ? 'Desbloqueen el lujo con una meta compartida' : 'Colocar esta decoración';
         const icon = document.createElement('span');
         icon.className = 'house-decoration-icon';
-        icon.textContent = item.luxury && !luxuryUnlocked ? '🔒' : item.icon;
+        icon.style.setProperty('--decor-color', item.colorHex);
+        icon.append(createHouseDecorationArtwork(item, 'house-art-svg house-catalog-art'));
+        if (item.luxury && !luxuryUnlocked) {
+            const lock = document.createElement('span');
+            lock.className = 'house-decoration-lock';
+            lock.textContent = '🔒';
+            icon.append(lock);
+        }
         const label = document.createElement('span');
         label.className = 'house-decoration-label';
         label.textContent = item.label;
@@ -2902,6 +3481,221 @@ function renderHouseSearchResults(floorKey, roomKey, resultBox, queryText, luxur
         button.addEventListener('click', () => addHouseDecoration(floorKey, roomKey, item.id));
         resultBox.append(button);
     });
+}
+
+function houseSharedList(kind) {
+    const content = virtualHouse && virtualHouse.decorations && virtualHouse.decorations.__sharedContent;
+    return content && Array.isArray(content[kind]) ? content[kind] : [];
+}
+
+async function saveHouseSharedList(kind, entries, successMessage) {
+    if (!virtualHouse || houseSaving) return;
+    const decorations = JSON.parse(JSON.stringify(virtualHouse.decorations || {}));
+    const sharedContent = Object.assign({ dreams: [], meals: [] }, decorations.__sharedContent || {});
+    sharedContent[kind] = entries;
+    decorations.__sharedContent = sharedContent;
+    await saveVirtualHouse({ decorations }, successMessage);
+}
+
+function createHouseSharedList(kind, headingText, introText, titlePlaceholder, textPlaceholder) {
+    const panel = document.createElement('section');
+    panel.className = 'house-story-card';
+    const heading = document.createElement('h4');
+    heading.textContent = headingText;
+    const intro = document.createElement('p');
+    intro.className = 'house-story-intro';
+    intro.textContent = introText;
+    const form = document.createElement('form');
+    form.className = 'house-story-form';
+    const titleInput = document.createElement('input');
+    titleInput.type = 'text';
+    titleInput.maxLength = 100;
+    titleInput.placeholder = titlePlaceholder;
+    titleInput.required = true;
+    titleInput.setAttribute('aria-label', titlePlaceholder);
+    const contentInput = document.createElement('textarea');
+    contentInput.rows = 3;
+    contentInput.maxLength = 1500;
+    contentInput.placeholder = textPlaceholder;
+    contentInput.setAttribute('aria-label', textPlaceholder);
+    const submit = document.createElement('button');
+    submit.className = 'memory-action-btn';
+    submit.type = 'submit';
+    submit.textContent = 'Guardar aquí ♡';
+    const cancel = document.createElement('button');
+    cancel.className = 'memory-action-btn house-story-cancel';
+    cancel.type = 'button';
+    cancel.textContent = 'Cancelar';
+    cancel.hidden = true;
+    let editingId = null;
+    cancel.addEventListener('click', () => {
+        editingId = null;
+        form.reset();
+        submit.textContent = 'Guardar aquí ♡';
+        cancel.hidden = true;
+    });
+    const list = document.createElement('div');
+    list.className = 'house-story-list';
+    form.append(titleInput, contentInput, submit, cancel);
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const entries = houseSharedList(kind).slice();
+        const title = titleInput.value.trim();
+        const content = contentInput.value.trim();
+        if (!title) return;
+        if (editingId) {
+            const index = entries.findIndex(entry => entry.id === editingId);
+            if (index >= 0) entries[index] = Object.assign({}, entries[index], { title, content });
+        } else {
+            entries.unshift({ id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2), title, content, created_at: new Date().toISOString() });
+        }
+        editingId = null;
+        form.reset();
+        submit.textContent = 'Guardar aquí ♡';
+        cancel.hidden = true;
+        await saveHouseSharedList(kind, entries, 'Quedó guardado en su casa compartida 🤍');
+    });
+    panel.append(heading, intro, form, list);
+    houseSharedList(kind).forEach(entry => {
+        const card = document.createElement('article');
+        card.className = 'house-story-entry';
+        const title = document.createElement('h5');
+        title.textContent = entry.title || headingText;
+        const text = document.createElement('p');
+        text.textContent = entry.content || '';
+        const actions = document.createElement('div');
+        actions.className = 'house-story-actions';
+        const edit = document.createElement('button');
+        edit.className = 'memory-action-btn';
+        edit.type = 'button';
+        edit.textContent = 'Editar ✎';
+        edit.addEventListener('click', () => {
+            editingId = entry.id;
+            titleInput.value = entry.title || '';
+            contentInput.value = entry.content || '';
+            submit.textContent = 'Guardar cambios';
+            cancel.hidden = false;
+            titleInput.focus();
+        });
+        const remove = document.createElement('button');
+        remove.className = 'memory-action-btn danger';
+        remove.type = 'button';
+        remove.textContent = 'Borrar ×';
+        remove.addEventListener('click', async () => {
+            await saveHouseSharedList(kind, houseSharedList(kind).filter(item => item.id !== entry.id), 'El recuerdo se quitó de su casa.');
+        });
+        actions.append(edit, remove);
+        card.append(title);
+        if (text.textContent) card.append(text);
+        card.append(actions);
+        list.append(card);
+    });
+    if (!list.childElementCount) {
+        const empty = document.createElement('p');
+        empty.className = 'house-story-empty';
+        empty.textContent = kind === 'dreams' ? 'Aquí guardarán sus planes para el futuro ✨' : 'Aquí irán sus comidas y citas favoritas 🍓';
+        list.append(empty);
+    }
+    return panel;
+}
+
+function houseOpenTab(tabId) {
+    const button = document.querySelector('.tab-btn[aria-controls="' + tabId + '"]');
+    if (button) openTab({ currentTarget: button }, tabId);
+    const panel = document.getElementById(tabId);
+    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function createHouseRoomStoryPanel(roomKey) {
+    const panel = document.createElement('section');
+    panel.className = 'house-room-story';
+    const addLink = (label, tabId) => {
+        const button = document.createElement('button');
+        button.className = 'memory-action-btn';
+        button.type = 'button';
+        button.textContent = label;
+        button.addEventListener('click', () => houseOpenTab(tabId));
+        return button;
+    };
+    if (roomKey === 'recuerdos') {
+        const title = document.createElement('h4');
+        title.textContent = 'Su álbum de momentos 📸';
+        const copy = document.createElement('p');
+        copy.className = 'house-story-intro';
+        copy.textContent = galleryItems.length ? 'Un vistazo a sus instantes guardados. Pulsen para ver el álbum completo o agregar otro recuerdo.' : 'La habitación espera su primera foto o video; cada instante especial merece un lugar.';
+        const preview = document.createElement('div');
+        preview.className = 'house-gallery-preview';
+        galleryItems.slice(0, 3).forEach(item => {
+            const card = document.createElement('article');
+            card.className = 'house-gallery-thumb';
+            const media = renderGalleryMedia(item, 'house-gallery-media');
+            if (media) card.append(media);
+            const caption = document.createElement('strong');
+            caption.textContent = item.title || 'Un momento nuestro';
+            card.append(caption);
+            preview.append(card);
+        });
+        panel.append(title, copy, preview, addLink('Entrar al álbum compartido →', 'tab7'));
+    } else if (roomKey === 'sala') {
+        const title = document.createElement('h4');
+        title.textContent = 'Frases que hacen hogar 💌';
+        const messages = sharedMemories.filter(item => ['diary', 'dedication'].includes(item.kind)).slice(0, 4);
+        panel.append(title);
+        if (!messages.length) {
+            const empty = document.createElement('p');
+            empty.className = 'house-story-empty';
+            empty.textContent = 'Cuando escriban algo bonito en el diario o una dedicatoria, aparecerá aquí.';
+            panel.append(empty);
+        }
+        messages.forEach(memory => {
+            const note = document.createElement('blockquote');
+            note.className = 'house-quote';
+            note.textContent = (memory.title ? memory.title + ' · ' : '') + (memory.content || 'Un recuerdo suyo');
+            panel.append(note);
+        });
+        panel.append(addLink('Abrir nuestro diario →', 'tab6'), addLink('Leer dedicatorias →', 'tab3'));
+    } else if (roomKey === 'suenos') {
+        panel.append(createHouseSharedList('dreams', 'Planes para dos ✨', 'Viajes, metas, citas soñadas y todas las cosas que quieren vivir juntos.', '¿Qué sueño quieren guardar?', 'Cuéntense cómo imaginan ese plan…'));
+    } else if (roomKey === 'cocina') {
+        panel.append(createHouseSharedList('meals', 'Menú de nuestro amor 🍓', 'Guarden comidas favoritas, recetas por probar o una cita alrededor de la mesa.', 'Nombre de la comida o cita', 'Ingredientes, lugar o cómo quieren vivirlo…'));
+    } else if (roomKey === 'secreto') {
+        const title = document.createElement('h4');
+        title.textContent = virtualHouse && virtualHouse.riddle_solved ? 'Sorpresa para ustedes 🤍' : 'Un secreto espera detrás de la puerta 🔐';
+        const message = document.createElement('p');
+        message.className = virtualHouse && virtualHouse.riddle_solved ? 'house-secret-message' : 'house-story-intro';
+        message.textContent = virtualHouse && virtualHouse.riddle_solved
+            ? 'Si pudiera elegir cualquier lugar del mundo, volvería a elegir estar contigo. Esta casita existe porque cada sueño suyo merece un lugar donde crecer. Siempre juntos, incluso cuando todavía falta un abrazo. ♡'
+            : 'Resuelvan el acertijo de la casa para descubrir la sorpresa que está guardada aquí.';
+        panel.append(title, message);
+        if (!virtualHouse || !virtualHouse.riddle_solved) {
+            const riddleLink = document.createElement('button');
+            riddleLink.className = 'memory-action-btn';
+            riddleLink.type = 'button';
+            riddleLink.textContent = 'Ir al acertijo 🧩';
+            riddleLink.addEventListener('click', () => {
+                if (houseRiddleForm) houseRiddleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const answer = document.getElementById('house-riddle-answer');
+                if (answer) answer.focus({ preventScroll: true });
+            });
+            panel.append(riddleLink);
+        }
+    } else if (roomKey === 'jardin') {
+        const title = document.createElement('h4');
+        title.textContent = 'Su jardín de recuerdos 🌷';
+        const copy = document.createElement('p');
+        copy.className = 'house-story-intro';
+        const visibleCount = gardenFlowers.filter(flower => !flower.removed_at).length;
+        copy.textContent = visibleCount + (visibleCount === 1 ? ' flor crece' : ' flores crecen') + ' aquí gracias a las historias de su diario.';
+        panel.append(title, copy, addLink('Entrar al jardín →', 'tab9'));
+    } else if (roomKey === 'observatorio') {
+        const title = document.createElement('h4');
+        title.textContent = 'Una cuenta atrás para volver a verse ⏳';
+        const copy = document.createElement('p');
+        copy.className = 'house-story-intro';
+        copy.textContent = 'Miren el cielo juntos y sueñen con el próximo abrazo.';
+        panel.append(title, copy, addLink('Ver su reencuentro →', 'tab4'));
+    }
+    return panel;
 }
 
 function renderVirtualHouse() {
@@ -2945,8 +3739,11 @@ function renderVirtualHouse() {
         const roomsGrid = document.createElement('div');
         roomsGrid.className = 'house-rooms-grid';
         floor.rooms.forEach(([roomKey, roomName]) => {
+            const roomId = floor.key + ':' + roomKey;
+            const roomIsOpen = houseOpenRooms.has(roomId);
             const room = document.createElement('article');
-            room.className = 'house-room';
+            room.className = 'house-room' + (roomIsOpen ? ' is-open' : '');
+            room.dataset.roomId = roomId;
             const roomHeading = document.createElement('div');
             roomHeading.className = 'house-room-heading';
             const roomTitle = document.createElement('h4');
@@ -2954,7 +3751,27 @@ function renderVirtualHouse() {
             const roomCount = document.createElement('span');
             roomCount.className = 'house-room-count';
             roomCount.textContent = houseRoomItems(floor.key, roomKey).length + ' colocadas';
-            roomHeading.append(roomTitle, roomCount);
+            const enterButton = document.createElement('button');
+            enterButton.className = 'house-room-enter';
+            enterButton.type = 'button';
+            enterButton.setAttribute('aria-expanded', String(roomIsOpen));
+            enterButton.textContent = roomIsOpen ? 'Salir de la habitación ↑' : 'Entrar ↗';
+            enterButton.addEventListener('click', () => {
+                if (roomIsOpen) houseOpenRooms.delete(roomId);
+                else {
+                    houseOpenRooms.clear();
+                    houseOpenRooms.add(roomId);
+                }
+                renderVirtualHouse();
+                window.requestAnimationFrame(() => {
+                    const target = document.querySelector('[data-room-id="' + roomId + '"]');
+                    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+            });
+            const titleWrap = document.createElement('div');
+            titleWrap.className = 'house-room-title-wrap';
+            titleWrap.append(roomTitle, roomCount);
+            roomHeading.append(titleWrap, enterButton);
             const scene = document.createElement('div');
             scene.className = 'house-room-scene';
             scene.setAttribute('aria-label', 'Vista de ' + roomName);
@@ -2970,14 +3787,24 @@ function renderVirtualHouse() {
                 if (!decor) return;
                 const object = document.createElement('span');
                 object.className = 'house-scene-object';
-                object.textContent = decor.icon;
+                object.dataset.typeIndex = String(decor.typeIndex);
                 object.title = decor.label;
+                object.setAttribute('aria-label', decor.label);
+                object.append(createHouseDecorationArtwork(decor, 'house-art-svg house-scene-art'));
+                const scale = houseSceneScales[decor.typeIndex] || [1, 1];
+                object.style.width = (scale[0] * 100) + '%';
+                object.style.height = (scale[1] * 100) + '%';
                 object.style.gridColumn = String((index % 4) + 1);
                 object.style.gridRow = String(Math.floor((index % 8) / 4) + 1);
                 sceneItems.append(object);
             });
             sceneEmpty.hidden = selectedDecorations.length > 0;
             scene.append(sceneEmpty, sceneItems);
+            const interior = document.createElement('div');
+            interior.className = 'house-room-interior';
+            interior.hidden = !roomIsOpen;
+            const storyPanel = createHouseRoomStoryPanel(roomKey);
+            if (storyPanel.childElementCount) interior.append(storyPanel);
             const placed = document.createElement('div');
             placed.className = 'house-placed-decorations';
             placed.setAttribute('aria-label', 'Decoraciones colocadas en ' + roomName + ', selecciona una para quitarla');
@@ -2989,7 +3816,17 @@ function renderVirtualHouse() {
                 chip.className = 'house-placed-item';
                 chip.disabled = houseSaving;
                 chip.title = 'Quitar esta decoración';
-                chip.textContent = decor.icon + ' ' + decor.label + ' ×';
+                chip.setAttribute('aria-label', 'Quitar ' + decor.label);
+                const thumbnail = document.createElement('span');
+                thumbnail.className = 'house-placed-thumb';
+                thumbnail.append(createHouseDecorationArtwork(decor, 'house-art-svg house-chip-art'));
+                const itemLabel = document.createElement('span');
+                itemLabel.className = 'house-placed-label';
+                itemLabel.textContent = decor.label;
+                const removeMark = document.createElement('span');
+                removeMark.className = 'house-placed-remove';
+                removeMark.textContent = '×';
+                chip.append(thumbnail, itemLabel, removeMark);
                 chip.addEventListener('click', () => removeHouseDecoration(floor.key, roomKey, id));
                 placed.append(chip);
             });
@@ -3005,12 +3842,36 @@ function renderVirtualHouse() {
             search.setAttribute('aria-label', searchLabel.textContent);
             const results = document.createElement('div');
             results.className = 'house-decoration-results';
+            const categoryKey = roomId;
+            const filters = document.createElement('div');
+            filters.className = 'house-category-filters';
+            filters.setAttribute('role', 'group');
+            filters.setAttribute('aria-label', 'Categorías de decoración');
+            const currentCategory = houseSearchCategory.get(categoryKey) || 'Todo';
+            houseDecorCategories.forEach(category => {
+                const filter = document.createElement('button');
+                filter.type = 'button';
+                filter.className = 'house-category-chip' + (category === currentCategory ? ' is-active' : '');
+                filter.setAttribute('aria-pressed', String(category === currentCategory));
+                filter.textContent = category;
+                filter.addEventListener('click', () => {
+                    houseSearchCategory.set(categoryKey, category);
+                    filters.querySelectorAll('.house-category-chip').forEach(button => {
+                        const selected = button.textContent === category;
+                        button.classList.toggle('is-active', selected);
+                        button.setAttribute('aria-pressed', String(selected));
+                    });
+                    renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked, category);
+                });
+                filters.append(filter);
+            });
             search.addEventListener('input', () => {
                 houseSearchText.set(floor.key + ':' + roomKey, search.value);
-                renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked);
+                renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked, houseSearchCategory.get(categoryKey) || 'Todo');
             });
-            room.append(roomHeading, scene, placed, searchLabel, search, results);
-            renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked);
+            interior.append(placed, searchLabel, search, filters, results);
+            room.append(roomHeading, scene, interior);
+            if (roomIsOpen) renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked, currentCategory);
             roomsGrid.append(room);
         });
         section.append(roomsGrid);
@@ -3067,7 +3928,7 @@ if (houseRiddleForm) {
         const answer = normalizeRiddleAnswer(input && input.value);
         if (!virtualHouse || houseSaving) return;
         if (virtualHouse.riddle_solved) {
-            setStatus(houseRiddleStatus, 'El acertijo ya quedó resuelto para ustedes. ¡El lujo está desbloqueado! ✨');
+            setStatus(houseRiddleStatus, 'El acertijo ya quedó resuelto: el lujo y su habitación secreta siguen abiertos ✨');
             return;
         }
         const accepted = houseRiddle.answers.map(normalizeRiddleAnswer);
@@ -3076,10 +3937,38 @@ if (houseRiddleForm) {
             return;
         }
         input.value = '';
-        await saveVirtualHouse({ riddle_solved: true }, '¡Lo resolvieron! Toda la casa ahora puede usar decoración de lujo ✨');
-        setStatus(houseRiddleStatus, '¡Correcto! El lujo ya está disponible en todas las habitaciones 🤍');
+        await saveVirtualHouse({ riddle_solved: true }, '¡Lo resolvieron! La habitación secreta y el lujo ya están abiertos 🔐✨');
+        setStatus(houseRiddleStatus, '¡Correcto! Entren al tercer piso y descubran su sorpresa 🤍');
     });
 }
+
+document.querySelectorAll('[data-house-door]').forEach(button => {
+    button.addEventListener('click', () => {
+        const roomId = button.dataset.houseDoor;
+        const [floorKey, roomKey] = roomId.split(':');
+        const floor = houseFloorRooms.find(item => item.key === floorKey);
+        if (!floor) return;
+        if (!houseFloorUnlocked(floor.floor)) {
+            setStatus(houseStatus, floor.floor === 2
+                ? 'Terminen de decorar la planta baja para abrir las puertas del segundo piso. 🪜'
+                : 'El tercer piso se abrirá cuando decoren los dos pisos de abajo. 🪜');
+            const section = document.querySelector('.house-floor[data-floor="' + floor.floor + '"]');
+            if (section) section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        if (roomKey === 'secreto' && (!virtualHouse || !virtualHouse.riddle_solved)) {
+            setStatus(houseStatus, 'La puerta secreta se abrirá al resolver el acertijo de hoy. 🔐');
+            if (houseRiddleForm) houseRiddleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        houseOpenRooms.clear();
+        houseOpenRooms.add(roomId);
+        renderVirtualHouse();
+        window.requestAnimationFrame(() => {
+            const room = document.querySelector('[data-room-id="' + roomId + '"]');
+            if (room) room.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+    });
+});
 
 
 async function checkHouseMilestones() {
@@ -3097,7 +3986,7 @@ async function loadVirtualHouse() {
         const rows = await supabaseRequest('/rest/v1/virtual_house?select=id,decorations,riddle_solved,luxury_unlocked&id=eq.1&limit=1');
         virtualHouse = Array.isArray(rows) ? rows[0] || null : null;
         if (!virtualHouse) throw new Error('No se encontró la casa virtual.');
-        if (houseRiddleStatus && virtualHouse.riddle_solved) setStatus(houseRiddleStatus, 'El acertijo ya está resuelto; la decoración de lujo permanece disponible ✨');
+        if (houseRiddleStatus && virtualHouse.riddle_solved) setStatus(houseRiddleStatus, 'El acertijo ya está resuelto; la habitación secreta y la decoración de lujo permanecen disponibles ✨');
         setStatus(houseStatus, 'Sus habitaciones y decoraciones se comparten entre todos los visitantes.');
         if (!housePanelHasFocus()) renderVirtualHouse();
         checkHouseMilestones();
