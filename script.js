@@ -1785,8 +1785,10 @@ function renderPet() {
     if (!sharedPet) return;
     const today = petDayKey();
     const name = String(sharedPet.name || 'Nube');
-    const outfits = ['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou'];
+    const outfits = ['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou', 'moon-pajamas', 'royal-cape', 'adventurer'];
     const outfit = outfits.includes(sharedPet.outfit) ? sharedPet.outfit : 'none';
+    const accessories = ['none', 'heart-glasses', 'flower-crown', 'star-scarf'];
+    const accessory = accessories.includes(sharedPet.accessory) ? sharedPet.accessory : 'none';
     const scenes = ['garden', 'beach', 'forest', 'sunset', 'clouds', 'cafe', 'flower-field'];
     const scene = scenes.includes(sharedPet.scene) ? sharedPet.scene : 'garden';
     const figure = document.getElementById('pet-figure');
@@ -1803,6 +1805,7 @@ function renderPet() {
     if (figure) {
         figure.dataset.outfit = outfit;
         figure.dataset.scene = scene;
+        figure.dataset.accessory = accessory;
     }
     if (nameDisplay) nameDisplay.textContent = name;
     if (nameInput && document.activeElement !== nameInput) nameInput.value = name;
@@ -1844,10 +1847,20 @@ function renderPet() {
 }
 
 async function loadPetState() {
-    const rows = await supabaseRequest(
-        '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene&id=eq.1&limit=1'
-    );
+    let rows;
+    try {
+        rows = await supabaseRequest(
+            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene,accessory&id=eq.1&limit=1'
+        );
+    } catch (error) {
+        const message = String(error.message || '').toLowerCase();
+        if (!message.includes('accessory') && error.code !== '42703' && error.code !== 'PGRST204') throw error;
+        rows = await supabaseRequest(
+            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene&id=eq.1&limit=1'
+        );
+    }
     sharedPet = Array.isArray(rows) ? rows[0] || null : null;
+    if (sharedPet && !sharedPet.accessory) sharedPet.accessory = 'none';
     renderPet();
     if (virtualHouse) checkHouseMilestones();
 }
@@ -2432,7 +2445,9 @@ function playHouseWoodTap() {
 }
 
 function playButtonActionSound(button) {
-    if (button.id === 'pet-feed') {
+    if (button.classList.contains('store-purchase-button')) {
+        return;
+    } else if (button.id === 'pet-feed') {
         playPetEatingSound();
     } else if (button.id === 'pet-exercise') {
         playPuppyExerciseSound();
@@ -2728,7 +2743,7 @@ window.addEventListener('resize', () => {
 async function loadGardenFlowers() {
     if (!supabaseReady || !gardenBed) return;
     try {
-        const rows = await supabaseRequest('/rest/v1/garden_flowers?select=id,memory_id,color,created_at,removed_at,watered_on&order=created_at.asc&limit=1000');
+        const rows = await supabaseRequest('/rest/v1/garden_flowers?select=id,memory_id,color,created_at,removed_at,watered_on&order=created_at.asc,id.asc&limit=1000');
         gardenFlowers = Array.isArray(rows) ? rows : [];
         sharedMemories.filter(memory => memory.kind === 'diary').forEach(memory => gardenMemoryCache.set(memory.id, memory));
         let messageLoadFailed = false;
@@ -2822,19 +2837,21 @@ async function waterGardenFlower(flower) {
     gardenWateringFlowerId = flower.id;
     renderGarden();
     try {
-        const rows = await supabaseRequest('/rest/v1/garden_flowers?id=eq.' + encodeURIComponent(flower.id) + '&removed_at=is.null', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-            body: JSON.stringify({ watered_on: petDayKey() })
+        const result = await supabaseRequest('/rest/v1/rpc/water_garden_flower', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_flower_id: flower.id, p_day: petDayKey() })
         });
-        const updated = Array.isArray(rows) ? rows[0] : null;
+        const updated = result && result.flower;
         if (!updated) throw new Error('Esta flor ya recibió agua desde otro dispositivo. Actualizando el jardín…');
         gardenFlowers = gardenFlowers.map(item => item.id === updated.id ? updated : item);
+        sharedStore = Object.assign({}, sharedStore || { id: 1, items: [] }, { coins: Number(result.coins) || 0 });
+        renderStore();
         selectedGardenFlowerId = updated.id;
         gardenWaterMode = false;
-        setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! 💧🌷');
+        setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! Ganaron una moneda para la tienda 🪙💧🌷');
     } catch (error) {
-        setStatus(gardenStatus, error.message || 'No se pudo regar la flor.');
+        setStatus(gardenStatus, (error.message || 'No se pudo regar la flor.') + (error.status === 404 ? ' Ejecuta supabase/add-shared-store.sql en Supabase > SQL Editor.' : ''));
         await loadGardenFlowers();
     } finally {
         gardenBusy = false;
@@ -2872,6 +2889,22 @@ const houseDecorMaterials = [
     { name: 'de terciopelo', luxury: false }, { name: 'de mármol y oro', luxury: true }
 ];
 const houseDecorationCatalog = [];
+let sharedStore = null;
+let storeFilter = 'all';
+const storeProducts = [
+    { id: 'outfit:moon-pajamas', category: 'outfit', title: 'Pijama de luna', icon: '🌙', description: 'Un pijamita azul noche lleno de estrellitas.', price: 12 },
+    { id: 'outfit:royal-cape', category: 'outfit', title: 'Capita real', icon: '👑', description: 'Una capa de terciopelo con broche de corazón.', price: 16 },
+    { id: 'outfit:adventurer', category: 'outfit', title: 'Explorador del bosque', icon: '🌲', description: 'Un chaleco verde para las aventuras de Nube.', price: 14 },
+    { id: 'accessory:heart-glasses', category: 'accessory', title: 'Lentes de corazoncito', icon: '💗', description: 'Para mirar su mundo con mucho amor.', price: 8 },
+    { id: 'accessory:flower-crown', category: 'accessory', title: 'Coronita de flores', icon: '🌼', description: 'Flores pequeñitas para su cabecita.', price: 9 },
+    { id: 'accessory:star-scarf', category: 'accessory', title: 'Bufandita estelar', icon: '✨', description: 'Suave, calientita y con destellos.', price: 7 },
+    { id: 'food:portion', category: 'food', title: 'Porción de comida', icon: '🍖', description: 'Una porción extra para consentir a Nube.', price: 2 },
+    { id: 'decor:rose-arch', category: 'decor', title: 'Arco de rosas', icon: '🌹', description: 'Un arco romántico para cualquier habitación.', price: 18, decorId: 'rose-arch', group: 'Jardín', colorHex: '#d76f91' },
+    { id: 'decor:moon-lamp', category: 'decor', title: 'Lámpara de luna', icon: '🌙', description: 'Luz cálida para iluminar su sala compartida.', price: 14, decorId: 'moon-lamp', group: 'Sala', colorHex: '#9a86c8' },
+    { id: 'decor:heart-piano', category: 'decor', title: 'Piano de corazones', icon: '🎹', description: 'Un piano especial para llenar la sala de música.', price: 20, decorId: 'heart-piano', group: 'Sala', colorHex: '#cf6689' },
+    { id: 'decor:wishing-well', category: 'decor', title: 'Pozo de los deseos', icon: '✨', description: 'Cada moneda trae un deseo bonito a su jardín.', price: 16, decorId: 'wishing-well', group: 'Jardín', colorHex: '#73a8a0' }
+];
+const storeCategoryNames = { outfit: 'Traje', accessory: 'Accesorio', food: 'Comida', decor: 'Decoración especial' };
 houseDecorTypes.forEach((type, typeIndex) => {
     houseDecorStyles.forEach((style, styleIndex) => {
         houseDecorColors.forEach((color, colorIndex) => {
@@ -2891,6 +2924,23 @@ houseDecorTypes.forEach((type, typeIndex) => {
                 });
             });
         });
+    });
+});
+
+storeProducts.filter(item => item.category === 'decor').forEach((product, index) => {
+    houseDecorationCatalog.push({
+        id: 'special:' + product.decorId,
+        label: product.title,
+        group: product.group,
+        typeIndex: houseDecorTypes.length + index,
+        styleIndex: 15,
+        colorIndex: 0,
+        colorName: 'especial',
+        colorHex: product.colorHex,
+        materialIndex: 3,
+        materialName: 'de colección',
+        luxury: false,
+        specialId: product.decorId
     });
 });
 
@@ -2940,6 +2990,36 @@ function houseRoomItems(floorKey, roomKey) {
     return Array.isArray(rooms[roomKey]) ? rooms[roomKey] : [];
 }
 
+function houseDecorationPositionKey(floorKey, roomKey, decorationId) {
+    return floorKey + ':' + roomKey + ':' + decorationId;
+}
+
+function houseSceneColumns(total) {
+    if (total <= 4) return Math.max(1, total);
+    return total <= 8 ? 4 : total <= 15 ? 5 : 6;
+}
+
+function houseDefaultDecorationPosition(index, total = 8) {
+    const columns = houseSceneColumns(total);
+    const rows = Math.max(1, Math.ceil(total / columns));
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    const itemsInRow = Math.min(columns, total - row * columns);
+    const centeredColumn = (columns - itemsInRow) / 2 + column + .5;
+    return {
+        x: 8 + (centeredColumn * 84 / columns),
+        y: rows === 1 ? 65 : 10 + ((row + .5) * 80 / rows)
+    };
+}
+
+function houseDecorationPosition(floorKey, roomKey, decorationId, index, total = 8) {
+    const positions = virtualHouse && virtualHouse.decorations && virtualHouse.decorations.__positions;
+    const saved = positions && positions[houseDecorationPositionKey(floorKey, roomKey, decorationId)];
+    return saved && Number.isFinite(Number(saved.x)) && Number.isFinite(Number(saved.y))
+        ? { x: Number(saved.x), y: Number(saved.y) }
+        : houseDefaultDecorationPosition(index, total);
+}
+
 function houseFloorCount(floorKey) {
     const definition = houseFloorRooms.find(floor => floor.key === floorKey);
     if (!definition) return 0;
@@ -2973,7 +3053,53 @@ function houseMixColor(source, target, weight) {
     return '#' + result.join('');
 }
 
+function createSpecialHouseDecorationArtwork(item, className) {
+    const svg = document.createElementNS(houseSvgNamespace, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 90');
+    svg.setAttribute('class', className || 'house-art-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const add = (tag, attrs) => {
+        const node = document.createElementNS(houseSvgNamespace, tag);
+        Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, String(value)));
+        svg.append(node);
+        return node;
+    };
+    if (item.specialId === 'rose-arch') {
+        add('path', { d: 'M23 79V34Q23 8 60 8t37 26v45M28 36Q60 13 92 36', fill: 'none', stroke: '#8a6b57', 'stroke-width': 8, 'stroke-linecap': 'round' });
+        add('path', { d: 'M30 77V38Q30 21 60 21t30 17v39', fill: 'none', stroke: '#78a878', 'stroke-width': 4 });
+        [[29,35],[38,22],[52,18],[68,18],[83,23],[91,38],[30,55],[90,59]].forEach(([cx,cy], i) => {
+            add('circle', { cx, cy, r: i % 2 ? 7 : 8, fill: i % 3 ? '#df7895' : '#f2b7c6', stroke: '#fff0de', 'stroke-width': 2 });
+            add('circle', { cx, cy, r: 2.4, fill: '#f8dc86' });
+        });
+        add('path', { d: 'M35 60q-13-9-16 2 8 8 17 5m48-8q13-9 16 2-8 8-17 5', fill: '#78a878', stroke: '#537c5b', 'stroke-width': 2 });
+    } else if (item.specialId === 'moon-lamp') {
+        add('ellipse', { cx: 60, cy: 80, rx: 36, ry: 5, fill: '#8e7794', opacity: '.28' });
+        add('path', { d: 'M60 13C34 21 35 56 57 66 37 65 26 52 26 39 26 20 41 8 60 13Z', fill: '#a58bd4', stroke: '#635781', 'stroke-width': 3 });
+        add('path', { d: 'M58 65h5v11h-5zM45 77h32v6H45z', fill: '#d7b66a', stroke: '#977b42', 'stroke-width': 2 });
+        [[76,25],[87,41],[73,49]].forEach(([cx,cy]) => add('path', { d: `M${cx} ${cy-6}v12M${cx-6} ${cy}h12`, stroke: '#f7dc8e', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+        add('circle', { cx: 61, cy: 40, r: 37, fill: '#ffe8a5', opacity: '.16' });
+    } else if (item.specialId === 'heart-piano') {
+        add('path', { d: 'M25 36h70v42H25z', rx: 4, fill: '#383445', stroke: '#211f2f', 'stroke-width': 3 });
+        add('path', { d: 'M31 39h58v18H31z', fill: '#df83a4', stroke: '#873f65', 'stroke-width': 2 });
+        add('path', { d: 'M32 58h56v19H32z', fill: '#fff7eb', stroke: '#e4d2c4', 'stroke-width': 2 });
+        [39,48,57,66,75,84].forEach(x => add('path', { d: `M${x} 58v12`, stroke: '#b5a1a5', 'stroke-width': 1 }));
+        add('path', { d: 'M48 20c-8-10-21 0 0 17 21-17 8-27 0-17z', fill: '#eea2bb', stroke: '#fff0f4', 'stroke-width': 2 });
+        add('path', { d: 'M20 80h80', stroke: '#8e7691', 'stroke-width': 5, 'stroke-linecap': 'round' });
+    } else if (item.specialId === 'wishing-well') {
+        add('ellipse', { cx: 60, cy: 80, rx: 42, ry: 5, fill: '#6e8d7b', opacity: '.28' });
+        add('path', { d: 'M28 42h64l-8 37H36z', fill: '#86b9ad', stroke: '#4f8278', 'stroke-width': 3 });
+        add('path', { d: 'M23 42l37-26 37 26z', fill: '#d87d98', stroke: '#9b526d', 'stroke-width': 3, 'stroke-linejoin': 'round' });
+        add('ellipse', { cx: 60, cy: 44, rx: 25, ry: 9, fill: '#4c6c79', stroke: '#e6d8bc', 'stroke-width': 3 });
+        add('path', { d: 'M43 37V18m34 19V18m-34 0q17-13 34 0', fill: 'none', stroke: '#946b58', 'stroke-width': 4, 'stroke-linecap': 'round' });
+        add('path', { d: 'M60 28l2 5 6 .5-4.5 3.5 1.5 6-5-3-5 3 1.5-6-4.5-3.5 6-.5z', fill: '#f5dc83' });
+        add('circle', { cx: 60, cy: 58, r: 4, fill: '#ffe79a' });
+    }
+    return svg;
+}
+
 function createHouseDecorationArtwork(item, className) {
+    if (item.specialId) return createSpecialHouseDecorationArtwork(item, className);
     const svg = document.createElementNS(houseSvgNamespace, 'svg');
     svg.setAttribute('viewBox', '0 0 120 90');
     svg.setAttribute('class', className || 'house-art-svg');
@@ -3432,15 +3558,17 @@ function renderHouseSearchResults(floorKey, roomKey, resultBox, queryText, luxur
     const query = houseNormalize(queryText);
     const selected = houseRoomItems(floorKey, roomKey);
     let matches = houseDecorationCatalog.filter(item => {
+        if (item.specialId && !storeOwns('decor:' + item.specialId)) return false;
         if (selected.includes(item.id)) return false;
         return (!query || houseNormalize(item.label).includes(query)) && (category === 'Todo' || item.group === category);
     });
     if (query) {
         matches = matches.slice(0, 18);
     } else {
+        const specialTypes = houseDecorationCatalog.filter(item => item.specialId && storeOwns('decor:' + item.specialId) && (category === 'Todo' || item.group === category)).map(item => item.typeIndex);
         const typeOrder = category === 'Todo'
-            ? houseFeaturedTypeOrder
-            : houseDecorTypes.map((_, index) => index).filter(index => houseDecorGroups[index] === category);
+            ? houseFeaturedTypeOrder.concat(specialTypes)
+            : houseDecorTypes.map((_, index) => index).filter(index => houseDecorGroups[index] === category).concat(specialTypes);
         matches = typeOrder.map(typeIndex => {
             const favorite = matches.find(item => item.typeIndex === typeIndex && item.styleIndex === 6 && item.colorIndex === ((typeIndex * 3) % 16) && item.materialIndex === 0);
             return favorite || matches.find(item => item.typeIndex === typeIndex && item.materialIndex < 3) || matches.find(item => item.typeIndex === typeIndex);
@@ -3780,29 +3908,91 @@ function renderVirtualHouse() {
             sceneEmpty.textContent = 'Lista para sus ideas ♡';
             const sceneItems = document.createElement('div');
             sceneItems.className = 'house-room-scene-items';
+            if (roomIsOpen) sceneItems.classList.add('is-editable');
             const selectedDecorations = houseRoomItems(floor.key, roomKey);
-            const visibleSceneItems = selectedDecorations.slice(-8);
+            const visibleSceneItems = selectedDecorations;
             visibleSceneItems.forEach((id, index) => {
                 const decor = houseDecorationCatalog.find(item => item.id === id);
                 if (!decor) return;
-                const object = document.createElement('span');
+                const object = document.createElement('div');
                 object.className = 'house-scene-object';
                 object.dataset.typeIndex = String(decor.typeIndex);
-                object.title = decor.label;
-                object.setAttribute('aria-label', decor.label);
+                object.dataset.decorationId = id;
+                object.title = roomIsOpen ? decor.label + ' · arrastra para mover' : decor.label;
+                object.setAttribute('role', roomIsOpen ? 'button' : 'img');
+                object.setAttribute('aria-label', decor.label + (roomIsOpen ? ', mantén y arrastra para mover' : ''));
+                object.tabIndex = roomIsOpen ? 0 : -1;
                 object.append(createHouseDecorationArtwork(decor, 'house-art-svg house-scene-art'));
                 const scale = houseSceneScales[decor.typeIndex] || [1, 1];
-                object.style.width = (scale[0] * 100) + '%';
-                object.style.height = (scale[1] * 100) + '%';
-                object.style.gridColumn = String((index % 4) + 1);
-                object.style.gridRow = String(Math.floor((index % 8) / 4) + 1);
+                const columns = houseSceneColumns(selectedDecorations.length);
+                const rows = Math.max(1, Math.ceil(selectedDecorations.length / columns));
+                const position = houseDecorationPosition(floor.key, roomKey, id, index, selectedDecorations.length);
+                object.style.left = position.x + '%';
+                object.style.top = position.y + '%';
+                object.style.zIndex = String(Math.round(position.y));
+                object.style.width = Math.min(36, scale[0] * (72 / columns)) + '%';
+                object.style.height = Math.min(88, scale[1] * (76 / rows)) + '%';
                 sceneItems.append(object);
             });
+            if (roomIsOpen) {
+                let dragged = null;
+                sceneItems.addEventListener('pointerdown', event => {
+                    const object = event.target.closest('.house-scene-object');
+                    if (!object || houseSaving) return;
+                    event.preventDefault();
+                    dragged = { object, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
+                    sceneItems.setPointerCapture(event.pointerId);
+                    object.classList.add('is-dragging');
+                });
+                sceneItems.addEventListener('pointermove', event => {
+                    if (!dragged || dragged.pointerId !== event.pointerId) return;
+                    const rect = sceneItems.getBoundingClientRect();
+                    const x = Math.max(15, Math.min(85, ((event.clientX - rect.left) / rect.width) * 100));
+                    const y = Math.max(8, Math.min(92, ((event.clientY - rect.top) / rect.height) * 100));
+                    if (Math.abs(event.clientX - dragged.startX) + Math.abs(event.clientY - dragged.startY) > 3) dragged.moved = true;
+                    dragged.object.style.left = x + '%';
+                    dragged.object.style.top = y + '%';
+                    dragged.object.style.zIndex = String(Math.round(y));
+                });
+                const finishDecorationDrag = event => {
+                    if (!dragged || (event && dragged.pointerId !== event.pointerId)) return;
+                    const current = dragged;
+                    dragged = null;
+                    current.object.classList.remove('is-dragging');
+                    if (!current.moved) return;
+                    const position = {
+                        x: Math.max(15, Math.min(85, parseFloat(current.object.style.left) || 50)),
+                        y: Math.max(8, Math.min(92, parseFloat(current.object.style.top) || 50))
+                    };
+                    saveHouseDecorationPosition(floor.key, roomKey, current.object.dataset.decorationId, position);
+                };
+                sceneItems.addEventListener('pointerup', finishDecorationDrag);
+                sceneItems.addEventListener('pointercancel', finishDecorationDrag);
+                sceneItems.querySelectorAll('.house-scene-object').forEach(object => {
+                    object.addEventListener('keydown', event => {
+                        const delta = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[event.key];
+                        if (!delta) return;
+                        event.preventDefault();
+                        const current = houseDecorationPosition(floor.key, roomKey, object.dataset.decorationId, visibleSceneItems.indexOf(object.dataset.decorationId), visibleSceneItems.length);
+                        const position = { x: Math.max(15, Math.min(85, current.x + delta[0])), y: Math.max(8, Math.min(92, current.y + delta[1])) };
+                        object.style.left = position.x + '%';
+                        object.style.top = position.y + '%';
+                        object.style.zIndex = String(Math.round(position.y));
+                        saveHouseDecorationPosition(floor.key, roomKey, object.dataset.decorationId, position);
+                    });
+                });
+            }
             sceneEmpty.hidden = selectedDecorations.length > 0;
             scene.append(sceneEmpty, sceneItems);
             const interior = document.createElement('div');
             interior.className = 'house-room-interior';
             interior.hidden = !roomIsOpen;
+            if (roomIsOpen) {
+                const dragHint = document.createElement('p');
+                dragHint.className = 'house-room-drag-hint';
+                dragHint.textContent = 'Mantén y arrastra cada objeto por la habitación; con flechas también puedes acomodarlo. 🪑';
+                interior.append(dragHint);
+            }
             const storyPanel = createHouseRoomStoryPanel(roomKey);
             if (storyPanel.childElementCount) interior.append(storyPanel);
             const placed = document.createElement('div');
@@ -3905,7 +4095,27 @@ async function addHouseDecoration(floorKey, roomKey, decorationId) {
     if (!decorations[floorKey]) decorations[floorKey] = {};
     if (!Array.isArray(decorations[floorKey][roomKey])) decorations[floorKey][roomKey] = [];
     if (!decorations[floorKey][roomKey].includes(decorationId)) decorations[floorKey][roomKey].push(decorationId);
+    if (decorationId.startsWith('special:')) {
+        const room = houseFloorRooms.find(floor => floor.key === floorKey)?.rooms.find(([key]) => key === roomKey);
+        const group = room && (roomKey === 'jardin' ? 'Jardín' : roomKey === 'cocina' ? 'Cocina' : 'Sala');
+        const item = storeProducts.find(product => product.category === 'decor' && 'special:' + product.decorId === decorationId);
+        if (!item || !storeOwns(item.id) || (item.group !== group && !(item.group === 'Jardín' && roomKey === 'jardin'))) {
+            setStatus(houseStatus, 'Primero desbloqueen esta decoración en la tienda.');
+            return;
+        }
+    }
     await saveVirtualHouse({ decorations }, '¡Qué bonito! La decoración quedó guardada en su casa compartida 🏡');
+}
+
+async function saveHouseDecorationPosition(floorKey, roomKey, decorationId, position) {
+    if (!virtualHouse || houseSaving) return;
+    const decorations = JSON.parse(JSON.stringify(virtualHouse.decorations || {}));
+    decorations.__positions = decorations.__positions || {};
+    decorations.__positions[houseDecorationPositionKey(floorKey, roomKey, decorationId)] = {
+        x: Math.round(position.x * 10) / 10,
+        y: Math.round(position.y * 10) / 10
+    };
+    await saveVirtualHouse({ decorations }, 'La decoración quedó acomodada en su lugar favorito. 🏡');
 }
 
 async function removeHouseDecoration(floorKey, roomKey, decorationId) {
@@ -3995,6 +4205,211 @@ async function loadVirtualHouse() {
     }
 }
 
+const storeStatus = document.getElementById('store-status');
+const storeCoinsDisplay = document.getElementById('store-coins');
+const storeProductsContainer = document.getElementById('store-products');
+const storeInventoryContainer = document.getElementById('store-inventory');
+const storeInventoryCount = document.getElementById('store-inventory-count');
+let storeBusy = false;
+
+function storeOwns(itemId) {
+    return Boolean(sharedStore && Array.isArray(sharedStore.items) && sharedStore.items.includes(itemId));
+}
+
+function storeProductIsPlaced(product) {
+    if (!virtualHouse || !product.decorId) return false;
+    return houseFloorRooms.some(floor => floor.rooms.some(([roomKey]) => houseRoomItems(floor.key, roomKey).includes('special:' + product.decorId)));
+}
+
+function renderStore() {
+    if (!storeProductsContainer) return;
+    if (storeCoinsDisplay) storeCoinsDisplay.textContent = sharedStore ? String(Math.max(0, Number(sharedStore.coins) || 0)) + ' 🪙' : '—';
+    storeProductsContainer.replaceChildren();
+    const visibleProducts = storeProducts.filter(product => storeFilter === 'all' || product.category === storeFilter);
+    visibleProducts.forEach(product => {
+        const owned = product.category !== 'food' && storeOwns(product.id);
+        const card = document.createElement('article');
+        card.className = 'store-product-card store-product-' + product.category + (owned ? ' is-owned' : '');
+        const top = document.createElement('div');
+        top.className = 'store-product-top';
+        const icon = document.createElement('span');
+        icon.className = 'store-product-icon';
+        icon.textContent = product.icon;
+        icon.setAttribute('aria-hidden', 'true');
+        const price = document.createElement('span');
+        price.className = 'store-price';
+        price.textContent = product.price + ' 🪙';
+        top.append(icon, price);
+        const title = document.createElement('h3');
+        title.textContent = product.title;
+        const description = document.createElement('p');
+        description.textContent = product.description;
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'store-product-action' + (!owned ? ' store-purchase-button' : '');
+        action.dataset.itemId = product.id;
+        const isEquipped = product.category === 'outfit'
+            ? Boolean(sharedPet && sharedPet.outfit === product.id.slice('outfit:'.length))
+            : product.category === 'accessory'
+                ? Boolean(sharedPet && sharedPet.accessory === product.id.slice('accessory:'.length))
+                : false;
+        const isPlaced = product.category === 'decor' && storeProductIsPlaced(product);
+        if (owned && product.category === 'outfit') {
+            action.dataset.storeAction = 'equip-outfit';
+            action.textContent = isEquipped ? 'Ya lo lleva puesto ✓' : 'Ponérselo a Nube 🎀';
+            action.disabled = storeBusy || isEquipped || !sharedPet;
+        } else if (owned && product.category === 'accessory') {
+            action.dataset.storeAction = isEquipped ? 'unequip-accessory' : 'equip-accessory';
+            action.textContent = isEquipped ? 'Quitar accesorio ↶' : 'Ponerle accesorio ✨';
+            action.disabled = storeBusy || !sharedPet;
+        } else if (owned && product.category === 'decor') {
+            action.dataset.storeAction = 'place-decor';
+            action.textContent = isPlaced ? 'Ya está en la casa ✓' : 'Colocar en la casa 🏡';
+            action.disabled = storeBusy || isPlaced || !virtualHouse;
+        } else {
+            action.dataset.storeAction = 'buy';
+            action.textContent = product.category === 'food' ? 'Comprar una porción 🍖' : 'Comprar tesoro ✨';
+            action.disabled = storeBusy || !sharedStore || Number(sharedStore.coins) < product.price;
+        }
+        card.append(top, title, description, action);
+        storeProductsContainer.append(card);
+    });
+
+    document.querySelectorAll('[data-store-filter]').forEach(button => {
+        const active = button.dataset.storeFilter === storeFilter;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
+
+    if (storeInventoryContainer) {
+        storeInventoryContainer.replaceChildren();
+        const inventory = storeProducts.filter(product => product.category !== 'food' && storeOwns(product.id));
+        if (storeInventoryCount) storeInventoryCount.textContent = String(inventory.length);
+        if (inventory.length) {
+            inventory.forEach(product => {
+                const treasure = document.createElement('span');
+                treasure.className = 'store-inventory-item';
+                treasure.textContent = product.icon + ' ' + product.title;
+                storeInventoryContainer.append(treasure);
+            });
+        } else {
+            const empty = document.createElement('p');
+            empty.className = 'store-inventory-empty';
+            empty.textContent = 'Sus tesoros nuevos aparecerán aquí después de su primera compra. 🌷';
+            storeInventoryContainer.append(empty);
+        }
+    }
+}
+
+async function loadSharedStore() {
+    if (!supabaseReady) {
+        renderStore();
+        setStatus(storeStatus, 'Conecta Supabase para compartir sus monedas y compras.');
+        return;
+    }
+    try {
+        const rows = await supabaseRequest('/rest/v1/shared_store?select=id,coins,items&id=eq.1&limit=1');
+        sharedStore = Array.isArray(rows) ? rows[0] || null : null;
+        if (!sharedStore) throw new Error('No se encontró su monedero compartido.');
+        setStatus(storeStatus, 'Cada flor regada les suma una moneda compartida. ¡A juntar tesoros! 🌷🪙');
+        renderStore();
+    } catch (error) {
+        renderStore();
+        setStatus(storeStatus, (error.message || 'No se pudo abrir la tienda.') + ' Ejecuta supabase/add-shared-store.sql en Supabase > SQL Editor.');
+    }
+}
+
+async function purchaseStoreItem(product) {
+    if (!product || storeBusy || !sharedStore || !supabaseReady) return;
+    if (Number(sharedStore.coins) < product.price) {
+        setStatus(storeStatus, 'Todavía les faltan ' + (product.price - Number(sharedStore.coins)) + ' moneditas para este tesoro. 🌷');
+        return;
+    }
+    const purchaseAudio = siteSoundEnabled ? getAudioContext() : null;
+    storeBusy = true;
+    renderStore();
+    setStatus(storeStatus, 'Preparando su tesoro…');
+    try {
+        const result = await supabaseRequest('/rest/v1/rpc/purchase_store_item', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_item_id: product.id })
+        });
+        sharedStore = Object.assign({}, sharedStore, {
+            coins: Number(result && result.coins) || 0,
+            items: Array.isArray(result && result.items) ? result.items : sharedStore.items
+        });
+        if (purchaseAudio && siteSoundEnabled) playTinyChime([523, 659, 784, 1046, 1318], .42);
+        if (product.category === 'food') {
+            await loadPetState().catch(() => {});
+            setStatus(storeStatus, '¡Una porción recién hecha para Nube! 🦴');
+        } else if (product.category === 'outfit' || product.category === 'accessory') {
+            await loadPetState().catch(() => {});
+            setStatus(storeStatus, '¡Su tesoro quedó guardado y Nube ya lo está usando! 🤍');
+        } else {
+            await loadVirtualHouse();
+            setStatus(storeStatus, '¡Decoración especial desbloqueada! Ya pueden colocarla en la casa. ✨');
+        }
+    } catch (error) {
+        setStatus(storeStatus, (error.message || 'No se completó la compra.') + ' Verifiquen que ejecutaron supabase/add-shared-store.sql.');
+    } finally {
+        storeBusy = false;
+        renderStore();
+    }
+}
+
+async function equipStoreItem(product, action = 'equip') {
+    if (!product || !storeOwns(product.id) || !sharedPet || storeBusy) return;
+    try {
+        if (product.category === 'outfit') {
+            await savePetChanges({ outfit: product.id.slice('outfit:'.length) }, '¡Su cachorrito quedó precioso con su nuevo traje! 🎀');
+        } else if (product.category === 'accessory') {
+            await savePetChanges({ accessory: action === 'remove' ? 'none' : product.id.slice('accessory:'.length) }, action === 'remove' ? 'Nube ya está sin accesorio, tan bonito como siempre. 🤍' : '¡El accesorio le queda divino a Nube! ✨');
+        }
+    } catch (error) {
+        setStatus(storeStatus, error.message || 'No se pudo cambiar el accesorio.');
+    }
+    renderStore();
+}
+
+async function placeStoreDecoration(product) {
+    if (!product || !product.decorId || !storeOwns(product.id) || !virtualHouse) return;
+    const roomKey = product.group === 'Sala' ? 'sala' : product.group === 'Cocina' ? 'cocina' : 'jardin';
+    const decorationId = 'special:' + product.decorId;
+    if (storeProductIsPlaced(product)) return;
+    houseOpenRooms.clear();
+    houseOpenRooms.add('ground:' + roomKey);
+    await addHouseDecoration('ground', roomKey, decorationId);
+    const houseTab = document.querySelector('.tab-btn[aria-controls="tab10"]');
+    if (houseTab) openTab({ currentTarget: houseTab }, 'tab10');
+    window.requestAnimationFrame(() => {
+        const room = document.querySelector('[data-room-id="ground:' + roomKey + '"]');
+        if (room) room.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    setStatus(storeStatus, 'Su decoración ya está en ' + (product.group === 'Sala' ? 'la sala' : product.group === 'Cocina' ? 'la cocina' : 'el jardín de invierno') + '. La pueden reacomodar arrastrándola. 🏡');
+    renderStore();
+}
+
+if (storeProductsContainer) {
+    storeProductsContainer.addEventListener('click', event => {
+        const button = event.target.closest('[data-store-action]');
+        if (!button) return;
+        const product = storeProducts.find(item => item.id === button.dataset.itemId);
+        if (!product) return;
+        if (button.dataset.storeAction === 'buy') purchaseStoreItem(product);
+        else if (button.dataset.storeAction === 'equip-outfit' || button.dataset.storeAction === 'equip-accessory') equipStoreItem(product);
+        else if (button.dataset.storeAction === 'unequip-accessory') equipStoreItem(product, 'remove');
+        else if (button.dataset.storeAction === 'place-decor') placeStoreDecoration(product);
+    });
+}
+
+document.querySelectorAll('[data-store-filter]').forEach(button => {
+    button.addEventListener('click', () => {
+        storeFilter = button.dataset.storeFilter || 'all';
+        renderStore();
+    });
+});
+
 async function initializeVirtualFeatures() {
     syncSiteSoundButton();
     syncGardenMusicButton();
@@ -4007,9 +4422,11 @@ async function initializeVirtualFeatures() {
         setStatus(gardenStatus, 'Conecta Supabase para compartir el jardín y la casa virtual.');
         setStatus(houseStatus, 'Conecta Supabase para guardar las flores y decoraciones entre dispositivos.');
         setStatus(houseRiddleStatus, 'El acertijo estará disponible al conectar Supabase.');
+        setStatus(storeStatus, 'Conecta Supabase para compartir las monedas y compras de la tienda.');
+        renderStore();
         return;
     }
-    await Promise.all([loadGardenFlowers(), loadVirtualHouse()]);
+    await Promise.all([loadGardenFlowers(), loadVirtualHouse(), loadSharedStore()]);
 }
 
 function setPetExpression(expression) {
@@ -4058,6 +4475,7 @@ if (supabaseReady) {
         loadPetAnswerHistory();
         loadGardenFlowers();
         loadVirtualHouse();
+        loadSharedStore();
     }, 30000);
     setInterval(renderPet, 60000);
 }

@@ -69,3 +69,9 @@ Para habilitar el riego compartido, ejecuta también `supabase/add-garden-wateri
 - La casa incluye 35,840 combinaciones de decoración (35 objetos ilustrados, 16 estilos, 16 colores y 4 acabados), con categorías para recorrer la cocina, la sala, el dormitorio, el baño, el estudio, el comedor, el jardín y entretenimiento. Las habitaciones permiten guardar planes y comidas favoritas dentro del JSON compartido de `virtual_house.decorations`; no se necesita una columna nueva.
 - El segundo piso abre al colocar 12 objetos en la planta baja; el tercero requiere 12 objetos en cada piso anterior. El contenido de la casa y el jardín es compartido.
 - Cualquier visitante puede reaccionar a publicaciones del diario y cualquiera puede administrar las flores y la casa, con el acceso público que eligieron para el sitio.
+
+### Tienda, monedas y decoración movible
+
+Después de `supabase/add-garden-watering.sql`, ejecuta una vez `supabase/add-shared-store.sql` en Supabase SQL Editor. Cada flor que rieguen una vez cuando pide agua entrega una moneda compartida. La tienda ofrece tres trajes nuevos, tres accesorios, porciones de comida y cuatro decoraciones especiales; los precios se muestran junto a cada artículo. Una compra exitosa toca una melodía breve. El saldo y los artículos comprados se comparten entre visitantes.
+
+En la casa, entren a una habitación y mantengan presionada una decoración para arrastrarla por el espacio; también pueden enfocarla y moverla con las flechas del teclado. Las posiciones quedan guardadas en `virtual_house.decorations`, por lo que no se requiere otra migración.
