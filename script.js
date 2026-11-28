@@ -2570,8 +2570,7 @@ let gardenWaterMode = false;
 let gardenBusy = false;
 let gardenWateringFlowerId = null;
 let selectedGardenFlowerId = null;
-let gardenWaterRequest = null;
-let gardenWaterRequestTimer = null;
+let gardenWaterClockTimer = null;
 const gardenMemoryCache = new Map();
 const gardenBed = document.getElementById('garden-bed');
 const gardenPlants = document.getElementById('garden-plants');
@@ -2639,42 +2638,58 @@ function createGardenFlowerArtwork(color, variety) {
     return svg;
 }
 
-function scheduleGardenWaterRequestRepaint() {
-    clearTimeout(gardenWaterRequestTimer);
-    if (!gardenWaterRequest || !gardenWaterRequest.available_at) return;
-    const wait = Date.parse(gardenWaterRequest.available_at) - Date.now();
-    if (Number.isFinite(wait) && wait > 0) {
-        gardenWaterRequestTimer = setTimeout(renderGarden, Math.min(wait + 150, 2147483000));
-    }
+function gardenClock() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Pacific/Galapagos',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date());
+    const values = {};
+    parts.forEach(part => { if (part.type !== 'literal') values[part.type] = part.value; });
+    return {
+        day: values.year + '-' + values.month + '-' + values.day,
+        minute: Number(values.hour) * 60 + Number(values.minute)
+    };
 }
 
-function gardenRequestWaitLabel() {
-    if (!gardenWaterRequest || !gardenWaterRequest.available_at) return '';
-    const wait = Math.max(0, Date.parse(gardenWaterRequest.available_at) - Date.now());
-    if (!Number.isFinite(wait)) return '';
-    const minutes = Math.ceil(wait / 60000);
-    const hours = Math.floor(minutes / 60);
-    const remainder = minutes % 60;
-    return hours ? hours + ' h ' + remainder + ' min' : remainder + ' min';
+function gardenWaterHash(flowerId, day) {
+    const value = String(flowerId).toLowerCase() + ':' + day;
+    let hash = 2166136261;
+    for (let index = 0; index < value.length; index += 1) {
+        hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+    }
+    return hash >>> 0;
+}
+
+function gardenWaterMinute(flower, day) {
+    return gardenWaterHash(flower.id, day) % 1440;
 }
 
 function gardenFlowersToWater() {
-    const today = petDayKey();
-    const request = gardenWaterRequest;
-    if (!request || !request.flower_id || !request.available_at || Date.parse(request.available_at) > Date.now()) return [];
-    const flower = gardenFlowers.find(item => item.id === request.flower_id && !item.removed_at && item.watered_on !== today);
-    return flower ? [flower] : [];
+    const { day, minute } = gardenClock();
+    return gardenFlowers.filter(flower => !flower.removed_at && flower.watered_on !== day && gardenWaterMinute(flower, day) <= minute);
 }
 
-async function loadGardenWaterRequest() {
-    const result = await supabaseRequest('/rest/v1/rpc/garden_water_request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}'
-    });
-    gardenWaterRequest = result && result.flower_id ? result : null;
-    scheduleGardenWaterRequestRepaint();
-    return gardenWaterRequest;
+function gardenNextWaterWaitLabel() {
+    const { day, minute } = gardenClock();
+    const nextMinute = gardenFlowers
+        .filter(flower => !flower.removed_at && flower.watered_on !== day)
+        .map(flower => gardenWaterMinute(flower, day))
+        .filter(requestMinute => requestMinute > minute)
+        .sort((first, second) => first - second)[0];
+    if (nextMinute === undefined) return '';
+    const wait = nextMinute - minute;
+    const hours = Math.floor(wait / 60);
+    const remainder = wait % 60;
+    return hours ? hours + ' h ' + remainder + ' min' : remainder + ' min';
+}
+
+function scheduleGardenWaterClockRepaint() {
+    clearTimeout(gardenWaterClockTimer);
+    const today = gardenClock().day;
+    if (!gardenFlowers.some(flower => !flower.removed_at && flower.watered_on !== today)) return;
+    const untilNextMinute = 60000 - (Date.now() % 60000) + 120;
+    gardenWaterClockTimer = setTimeout(renderGarden, untilNextMinute);
 }
 
 function renderGarden() {
@@ -2695,11 +2710,15 @@ function renderGarden() {
     if (gardenEmpty) gardenEmpty.hidden = visibleFlowers.length > 0;
     if (gardenCount) {
         const flowerLabel = visibleFlowers.length + (visibleFlowers.length === 1 ? ' flor' : ' flores') + ' en su jardín';
-        gardenCount.textContent = flowerLabel + (flowersToWater.length
-            ? ' · una flor pide agua ahora'
-            : gardenWaterRequest && gardenWaterRequest.available_at
-                ? ' · próxima flor en ' + gardenRequestWaitLabel()
-                : ' · pronto una flor pedirá agua');
+        const nextWaterWait = gardenNextWaterWaitLabel();
+        const waterLabel = flowersToWater.length
+            ? ' · ' + flowersToWater.length + (flowersToWater.length === 1 ? ' flor pide agua ahora' : ' flores piden agua ahora')
+            : nextWaterWait
+                ? ' · próxima flor en ' + nextWaterWait
+                : visibleFlowers.length
+                    ? ' · todas descansan hasta mañana'
+                    : ' · pronto una flor pedirá agua';
+        gardenCount.textContent = flowerLabel + waterLabel;
     }
     if (gardenRestoreButton) gardenRestoreButton.disabled = gardenBusy || removedFlowers.length === 0;
     if (gardenShowMessageButton) gardenShowMessageButton.disabled = gardenBusy || !selectedFlower;
@@ -2707,7 +2726,7 @@ function renderGarden() {
         gardenWaterButton.disabled = gardenBusy || flowersToWater.length === 0;
         gardenWaterButton.setAttribute('aria-pressed', String(gardenWaterMode));
         gardenWaterButton.textContent = flowersToWater.length
-            ? gardenWaterMode ? 'Ahora elige una flor sedienta 💧' : 'Elegir flor para regar 💧'
+            ? gardenWaterMode ? 'Toca una de las ' + flowersToWater.length + ' flores sedientas 💧' : 'Elegir flor para regar (' + flowersToWater.length + ') 💧'
             : 'Próxima flor en camino 🌿';
     }
     if (gardenShovelButton) {
@@ -2757,6 +2776,7 @@ function renderGarden() {
         });
         gardenPlants.append(item);
     });
+    scheduleGardenWaterClockRepaint();
 }
 
 let gardenResizeTimer = null;
@@ -2771,7 +2791,6 @@ async function loadGardenFlowers() {
     try {
         const rows = await supabaseRequest('/rest/v1/garden_flowers?select=id,memory_id,color,created_at,removed_at,watered_on&order=created_at.asc,id.asc&limit=1000');
         gardenFlowers = Array.isArray(rows) ? rows : [];
-        await loadGardenWaterRequest();
         sharedMemories.filter(memory => memory.kind === 'diary').forEach(memory => gardenMemoryCache.set(memory.id, memory));
         let messageLoadFailed = false;
         const missingMemoryIds = [...new Set(gardenFlowers.map(flower => flower.memory_id))].filter(id => !gardenMemoryCache.has(id));
@@ -2784,10 +2803,10 @@ async function loadGardenFlowers() {
                 messageLoadFailed = true;
             }
         }
-        setStatus(gardenStatus, messageLoadFailed ? 'Las flores cargaron; algunos mensajes no están disponibles por ahora.' : 'Sus flores pedirán agua al azar, de una en una, durante el día 🌷💧');
+        setStatus(gardenStatus, messageLoadFailed ? 'Las flores cargaron; algunos mensajes no están disponibles por ahora.' : 'Cada flor tiene su propio horario aleatorio; varias pueden pedir agua al mismo tiempo 🌷💧');
         renderGarden();
     } catch (error) {
-        setStatus(gardenStatus, (error.message || 'No se pudo cargar el jardín.') + ' Ejecuta las migraciones supabase/add-virtual-garden-house.sql, supabase/add-garden-watering.sql, supabase/add-shared-store.sql y supabase/add-pet-store-expansion.sql en Supabase > SQL Editor.');
+        setStatus(gardenStatus, (error.message || 'No se pudo cargar el jardín.') + ' Ejecuta las migraciones supabase/add-virtual-garden-house.sql, supabase/add-garden-watering.sql, supabase/add-shared-store.sql, supabase/add-pet-store-expansion.sql y supabase/add-independent-flower-watering.sql en Supabase > SQL Editor.');
     }
 }
 
@@ -2803,7 +2822,6 @@ async function patchGardenFlower(flower, removedAt) {
         const updated = Array.isArray(rows) ? rows[0] : null;
         if (!updated) throw new Error('La flor ya cambió desde otro dispositivo. Actualizando el jardín…');
         gardenFlowers = gardenFlowers.map(item => item.id === updated.id ? updated : item);
-        await loadGardenWaterRequest().catch(() => {});
         gardenShovelMode = false;
         setStatus(gardenStatus, removedAt ? 'La flor quedó guardada en la pala; pueden restaurarla cuando quieran. 🌱' : '¡La flor volvió a su jardín! 🌷');
     } catch (error) {
@@ -2873,17 +2891,13 @@ async function waterGardenFlower(flower) {
         const updated = result && result.flower;
         if (!updated) throw new Error('Esta flor ya recibió agua desde otro dispositivo. Actualizando el jardín…');
         gardenFlowers = gardenFlowers.map(item => item.id === updated.id ? updated : item);
-        gardenWaterRequest = result && result.flower_id ? result : null;
-        scheduleGardenWaterRequestRepaint();
         sharedStore = Object.assign({}, sharedStore || { id: 1, items: [] }, {
-            coins: Number(result.coins) || 0,
-            water_request_flower_id: gardenWaterRequest && gardenWaterRequest.flower_id,
-            water_request_at: gardenWaterRequest && gardenWaterRequest.available_at
+            coins: Number(result.coins) || 0
         });
         renderStore();
         selectedGardenFlowerId = updated.id;
         gardenWaterMode = false;
-        setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! Ganaron una moneda; otra flor pedirá agua más tarde 🪙💧🌷');
+        setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! Ganaron una moneda; cada otra flor conserva su propio horario 🪙💧🌷');
     } catch (error) {
         setStatus(gardenStatus, (error.message || 'No se pudo regar la flor.') + (error.status === 404 ? ' Ejecuta supabase/add-pet-store-expansion.sql en Supabase > SQL Editor.' : ''));
         await loadGardenFlowers();
@@ -4375,7 +4389,7 @@ async function loadSharedStore() {
         return;
     }
     try {
-        const rows = await supabaseRequest('/rest/v1/shared_store?select=id,coins,items,water_request_flower_id,water_request_at&id=eq.1&limit=1');
+        const rows = await supabaseRequest('/rest/v1/shared_store?select=id,coins,items&id=eq.1&limit=1');
         sharedStore = Array.isArray(rows) ? rows[0] || null : null;
         if (!sharedStore) throw new Error('No se encontró su monedero compartido.');
         setStatus(storeStatus, 'Cada flor regada les suma una moneda compartida. ¡A juntar tesoros! 🌷🪙');
@@ -4404,9 +4418,7 @@ async function purchaseStoreItem(product) {
         });
         sharedStore = Object.assign({}, sharedStore, {
             coins: Number(result && result.coins) || 0,
-            items: Array.isArray(result && result.items) ? result.items : sharedStore.items,
-            water_request_flower_id: sharedStore.water_request_flower_id,
-            water_request_at: sharedStore.water_request_at
+            items: Array.isArray(result && result.items) ? result.items : sharedStore.items
         });
         if (purchaseAudio && siteSoundEnabled) playTinyChime([523, 659, 784, 1046, 1318], .42);
         if (product.category === 'food') {
