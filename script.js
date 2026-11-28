@@ -1844,6 +1844,7 @@ function renderPet() {
     document.querySelectorAll('[data-pet-scene]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.petScene === scene));
     });
+    renderPetAccessoryInventory();
 }
 
 async function loadPetState() {
@@ -4275,10 +4276,91 @@ const storeCoinsDisplay = document.getElementById('store-coins');
 const storeProductsContainer = document.getElementById('store-products');
 const storeInventoryContainer = document.getElementById('store-inventory');
 const storeInventoryCount = document.getElementById('store-inventory-count');
+const petAccessoryInventory = document.getElementById('pet-accessory-inventory');
+const petAccessoryCount = document.getElementById('pet-accessory-count');
 let storeBusy = false;
+let petAccessoryBusy = false;
 
 function storeOwns(itemId) {
     return Boolean(sharedStore && Array.isArray(sharedStore.items) && sharedStore.items.includes(itemId));
+}
+
+function renderPetAccessoryInventory() {
+    if (!petAccessoryInventory) return;
+    petAccessoryInventory.replaceChildren();
+    const ownedAccessories = storeProducts.filter(product => product.category === 'accessory' && storeOwns(product.id));
+    const currentAccessoryId = sharedPet && sharedPet.accessory && sharedPet.accessory !== 'none' ? 'accessory:' + sharedPet.accessory : '';
+    const currentProduct = storeProducts.find(product => product.id === currentAccessoryId);
+    const inventory = ownedAccessories.slice();
+    if (currentProduct && !inventory.some(product => product.id === currentProduct.id)) inventory.unshift(currentProduct);
+    if (petAccessoryCount) petAccessoryCount.textContent = inventory.length + (inventory.length === 1 ? ' accesorio' : ' accesorios');
+
+    if (!sharedStore) {
+        const loading = document.createElement('p');
+        loading.className = 'pet-accessory-empty';
+        loading.textContent = 'Cargando su colección compartida…';
+        petAccessoryInventory.append(loading);
+        return;
+    }
+    if (!inventory.length) {
+        const empty = document.createElement('p');
+        empty.className = 'pet-accessory-empty';
+        empty.textContent = 'Todavía no tienen accesorios desbloqueados. Pueden conseguirlos en la tienda 🛍️';
+        petAccessoryInventory.append(empty);
+        return;
+    }
+
+    inventory.forEach(product => {
+        const equipped = Boolean(sharedPet && sharedPet.accessory === product.id.slice('accessory:'.length));
+        const card = document.createElement('article');
+        card.className = 'pet-owned-accessory' + (equipped ? ' is-equipped' : '');
+        const icon = document.createElement('span');
+        icon.className = 'pet-owned-accessory-icon';
+        icon.textContent = product.icon;
+        icon.setAttribute('aria-hidden', 'true');
+        const copy = document.createElement('div');
+        copy.className = 'pet-owned-accessory-copy';
+        const title = document.createElement('strong');
+        title.textContent = product.title;
+        const state = document.createElement('span');
+        state.textContent = equipped ? String(sharedPet.name || 'Nube') + ' lo lleva puesto 🤍' : 'Desbloqueado para los dos';
+        copy.append(title, state);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pet-accessory-action' + (equipped ? ' is-equipped' : '');
+        button.dataset.petAccessory = product.id;
+        button.dataset.petAccessoryAction = equipped ? 'remove' : 'equip';
+        button.setAttribute('aria-pressed', String(equipped));
+        button.textContent = equipped ? 'Quitárselo ↶' : 'Ponerle ✨';
+        button.disabled = !sharedPet || !supabaseReady || petAccessoryBusy || (!equipped && !storeOwns(product.id));
+        card.append(icon, copy, button);
+        petAccessoryInventory.append(card);
+    });
+}
+
+if (petAccessoryInventory) {
+    petAccessoryInventory.addEventListener('click', async event => {
+        const button = event.target.closest('[data-pet-accessory]');
+        if (!button || petAccessoryBusy || !sharedPet || !supabaseReady) return;
+        const product = storeProducts.find(item => item.id === button.dataset.petAccessory);
+        if (!product || product.category !== 'accessory') return;
+        const action = button.dataset.petAccessoryAction;
+        if (action !== 'remove' && !storeOwns(product.id)) return;
+        petAccessoryBusy = true;
+        renderPetAccessoryInventory();
+        try {
+            await savePetChanges(
+                { accessory: action === 'remove' ? 'none' : product.id.slice('accessory:'.length) },
+                action === 'remove' ? 'Nube ya está sin accesorio; pueden elegir otro cuando quieran 🤍' : '¡Nube ya lleva ' + product.title.toLowerCase() + '! Pueden cambiarlo cuando quieran ✨'
+            );
+        } catch (error) {
+            setStatus(petStatus, error.message || 'No se pudo cambiar el accesorio.');
+        } finally {
+            petAccessoryBusy = false;
+            renderPetAccessoryInventory();
+            renderStore();
+        }
+    });
 }
 
 function storeProductIsPlaced(product) {
@@ -4380,6 +4462,7 @@ function renderStore() {
             storeInventoryContainer.append(empty);
         }
     }
+    renderPetAccessoryInventory();
 }
 
 async function loadSharedStore() {

@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Sacramento&display=swap" rel="stylesheet">
     
     <!-- Vinculación CSS -->
-    <link rel="stylesheet" href="style.css?v=17">
+    <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 
@@ -447,6 +447,11 @@
                         <form id="pet-name-form" class="pet-name-form"><label class="field-label" for="pet-name-input">¿Cómo se llamará?</label><div class="pet-name-row"><input id="pet-name-input" type="text" maxlength="24" placeholder="Nube" required><button class="memory-action-btn" type="submit">Guardar</button></div></form>
                         <h3>Elijan su ropita</h3>
                         <div class="pet-outfits" role="group" aria-label="Ropita del cachorro"><button class="pet-outfit-btn" type="button" data-pet-outfit="none">Natural 🐾</button><button class="pet-outfit-btn" type="button" data-pet-outfit="collar">Collar 🎀</button><button class="pet-outfit-btn" type="button" data-pet-outfit="sweater">Suéter 🧶</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bow">Moñito 🌸</button><button class="pet-outfit-btn" type="button" data-pet-outfit="pajamas">Pijama 💤</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bee">Abejita 🐝</button><button class="pet-outfit-btn" type="button" data-pet-outfit="raincoat">Impermeable 🌧️</button><button class="pet-outfit-btn" type="button" data-pet-outfit="crown">Coronita 👑</button><button class="pet-outfit-btn" type="button" data-pet-outfit="six-seven">Six Seven 67 🔥</button><button class="pet-outfit-btn" type="button" data-pet-outfit="scholar">Estudioso 📚</button><button class="pet-outfit-btn" type="button" data-pet-outfit="maid">Sirvienta kawaii 🖤</button><button class="pet-outfit-btn" type="button" data-pet-outfit="bandana">Pañuelito 🏖️</button><button class="pet-outfit-btn" type="button" data-pet-outfit="cat-ears">Orejitas kawaii 🐱</button><button class="pet-outfit-btn" type="button" data-pet-outfit="tuxedo">Smoking 🤵</button><button class="pet-outfit-btn" type="button" data-pet-outfit="eggplant">Berenjena 🍆</button><button class="pet-outfit-btn" type="button" data-pet-outfit="pou">Pou 👾</button></div>
+                        <section class="pet-accessory-closet" aria-labelledby="pet-accessory-title">
+                            <div class="pet-accessory-heading"><div><span class="section-kicker">Su colección de la tienda</span><h3 id="pet-accessory-title">Accesorios de Nube 🐾</h3></div><span id="pet-accessory-count" class="pet-accessory-count">…</span></div>
+                            <p class="helper-text">Pónganle cualquier accesorio que ya tengan, cámbienselo por otro o quítenselo cuando quieran. El cambio se guarda para ambos.</p>
+                            <div id="pet-accessory-inventory" class="pet-accessory-inventory" role="group" aria-label="Accesorios compartidos del cachorro" aria-live="polite"></div>
+                        </section>
                         <h3>Elijan su escenario</h3>
                         <div class="pet-scenes" role="group" aria-label="Escenarios del cachorro"><button class="pet-scene-btn" type="button" data-pet-scene="garden">Jardín 🌷</button><button class="pet-scene-btn" type="button" data-pet-scene="beach">Playa 🏖️</button><button class="pet-scene-btn" type="button" data-pet-scene="forest">Bosque 🌲</button><button class="pet-scene-btn" type="button" data-pet-scene="sunset">Atardecer hermoso 🌅</button><button class="pet-scene-btn" type="button" data-pet-scene="clouds">Nubes ☁️</button><button class="pet-scene-btn" type="button" data-pet-scene="cafe">Cafetería ☕</button><button class="pet-scene-btn" type="button" data-pet-scene="flower-field">Prado florido 🌼</button></div>
                         <p class="helper-text">En la tienda también pueden desbloquear escenarios especiales y volver a elegirlos cuando quieran 🌈</p>
@@ -470,7 +475,7 @@
                         </div>
                     </section>
                 </div>
-                <p class="helper-text privacy-note">El cachorro es compartido: su nombre, ropita, comida, peso y respuestas se guardan para ambos. Como la página es pública, cualquier visitante puede ver esos datos.</p>
+                <p class="helper-text privacy-note">El cachorro es compartido: su nombre, ropita, accesorios, comida, peso y respuestas se guardan para ambos. Como la página es pública, cualquier visitante puede ver esos datos.</p>
             </div>
         </div>
         <div id="tab9" class="tab-content">
@@ -619,6 +624,6 @@
     </div>
     <!-- Vinculación con el archivo JS -->
     <script src="config.js"></script>
-    <script src="script.js?v=23"></script>
+    <script src="script.js?v=24"></script>
 </body>
 </html>
