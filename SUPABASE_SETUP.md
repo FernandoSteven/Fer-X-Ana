@@ -61,7 +61,7 @@ Para activar el traje de estudioso en una base de datos existente, ejecuta supab
 
 Al terminar las migraciones de recuerdos, galería e historial del cachorro, ejecuta una vez `supabase/add-virtual-garden-house.sql` en Supabase SQL Editor. Activa las reacciones del diario, el jardín compartido, la casa virtual y el nuevo escenario de atardecer.
 
-Para habilitar el riego compartido, ejecuta también `supabase/add-garden-watering.sql`. Algunas flores pedirán agua cada día; al regarlas, el riego queda guardado para todos.
+Para habilitar el riego compartido, ejecuta también `supabase/add-garden-watering.sql`. La programación aleatoria de solicitudes se activa con la migración de la tienda descrita abajo.
 
 - Cada entrada nueva del diario planta una flor. La pala permite quitar una flor y restaurar la última retirada; también se plantan flores para entradas anteriores.
 - Seleccionar una flor y pulsar **Mostrar mensaje** abre la entrada del diario que la hizo crecer. **Dar agua** riega las flores que lo están pidiendo.
@@ -72,6 +72,6 @@ Para habilitar el riego compartido, ejecuta también `supabase/add-garden-wateri
 
 ### Tienda, monedas y decoración movible
 
-Después de `supabase/add-garden-watering.sql`, ejecuta una vez `supabase/add-shared-store.sql` en Supabase SQL Editor. Cada flor que rieguen una vez cuando pide agua entrega una moneda compartida. La tienda ofrece tres trajes nuevos, tres accesorios, porciones de comida y cuatro decoraciones especiales; los precios se muestran junto a cada artículo. Una compra exitosa toca una melodía breve. El saldo y los artículos comprados se comparten entre visitantes.
+Después de `supabase/add-shared-store.sql`, ejecuta `supabase/add-pet-store-expansion.sql` en Supabase SQL Editor. La migración agrega seis trajes creativos, seis nuevos accesorios, cinco escenarios comprables y la cadena de corazón gratis. Incluye la cadena XO estilo The Weeknd y el collar SIX SEVEN. Cada vez que riegan una flor, ganan una moneda; las flores se turnan con horarios aleatorios, normalmente dejando un intervalo de 20 minutos a 3 horas entre solicitudes, y solo una pide agua a la vez. Los escenarios comprados se guardan con la mascota y se pueden volver a elegir desde la tienda. Una compra exitosa toca una melodía breve. El saldo y los artículos comprados se comparten entre visitantes.
 
 En la casa, entren a una habitación y mantengan presionada una decoración para arrastrarla por el espacio; también pueden enfocarla y moverla con las flechas del teclado. Las posiciones quedan guardadas en `virtual_house.decorations`, por lo que no se requiere otra migración.

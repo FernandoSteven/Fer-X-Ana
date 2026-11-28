@@ -1785,11 +1785,11 @@ function renderPet() {
     if (!sharedPet) return;
     const today = petDayKey();
     const name = String(sharedPet.name || 'Nube');
-    const outfits = ['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou', 'moon-pajamas', 'royal-cape', 'adventurer'];
+    const outfits = ['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou', 'moon-pajamas', 'royal-cape', 'adventurer', 'cloud-hoodie', 'strawberry-picnic', 'astronaut', 'moon-wizard', 'barista', 'detective'];
     const outfit = outfits.includes(sharedPet.outfit) ? sharedPet.outfit : 'none';
-    const accessories = ['none', 'heart-glasses', 'flower-crown', 'star-scarf'];
+    const accessories = ['none', 'heart-glasses', 'flower-crown', 'star-scarf', 'heart-chain', 'xo-chain', 'six-seven-collar', 'moon-pendant', 'strawberry-bandana', 'pearl-collar'];
     const accessory = accessories.includes(sharedPet.accessory) ? sharedPet.accessory : 'none';
-    const scenes = ['garden', 'beach', 'forest', 'sunset', 'clouds', 'cafe', 'flower-field'];
+    const scenes = ['garden', 'beach', 'forest', 'sunset', 'clouds', 'cafe', 'flower-field', 'aurora', 'cherry-blossom', 'underwater', 'starry-night', 'rainy-window'];
     const scene = scenes.includes(sharedPet.scene) ? sharedPet.scene : 'garden';
     const figure = document.getElementById('pet-figure');
     const nameDisplay = document.getElementById('pet-name-display');
@@ -2570,6 +2570,8 @@ let gardenWaterMode = false;
 let gardenBusy = false;
 let gardenWateringFlowerId = null;
 let selectedGardenFlowerId = null;
+let gardenWaterRequest = null;
+let gardenWaterRequestTimer = null;
 const gardenMemoryCache = new Map();
 const gardenBed = document.getElementById('garden-bed');
 const gardenPlants = document.getElementById('garden-plants');
@@ -2588,16 +2590,6 @@ const gardenMemoryContent = document.getElementById('garden-memory-content');
 function gardenMemoryForFlower(flower) {
     if (!flower) return null;
     return sharedMemories.find(memory => memory.id === flower.memory_id) || gardenMemoryCache.get(flower.memory_id) || null;
-}
-
-function gardenWaterHash(flowerId, day) {
-    const value = String(flowerId) + ':' + String(day);
-    let hash = 2166136261;
-    for (let index = 0; index < value.length; index += 1) {
-        hash ^= value.charCodeAt(index);
-        hash = Math.imul(hash, 16777619);
-    }
-    return hash >>> 0;
 }
 
 function createGardenFlowerArtwork(color, variety) {
@@ -2647,15 +2639,42 @@ function createGardenFlowerArtwork(color, variety) {
     return svg;
 }
 
+function scheduleGardenWaterRequestRepaint() {
+    clearTimeout(gardenWaterRequestTimer);
+    if (!gardenWaterRequest || !gardenWaterRequest.available_at) return;
+    const wait = Date.parse(gardenWaterRequest.available_at) - Date.now();
+    if (Number.isFinite(wait) && wait > 0) {
+        gardenWaterRequestTimer = setTimeout(renderGarden, Math.min(wait + 150, 2147483000));
+    }
+}
+
+function gardenRequestWaitLabel() {
+    if (!gardenWaterRequest || !gardenWaterRequest.available_at) return '';
+    const wait = Math.max(0, Date.parse(gardenWaterRequest.available_at) - Date.now());
+    if (!Number.isFinite(wait)) return '';
+    const minutes = Math.ceil(wait / 60000);
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    return hours ? hours + ' h ' + remainder + ' min' : remainder + ' min';
+}
+
 function gardenFlowersToWater() {
     const today = petDayKey();
-    const available = gardenFlowers.filter(flower => !flower.removed_at && flower.watered_on !== today);
-    let due = available.filter(flower => gardenWaterHash(flower.id, today) % 100 < 30);
-    if (!due.length && available.length) {
-        const dayIndex = Math.floor(Date.parse(today + 'T00:00:00Z') / 86400000);
-        due = [available[dayIndex % available.length]];
-    }
-    return due;
+    const request = gardenWaterRequest;
+    if (!request || !request.flower_id || !request.available_at || Date.parse(request.available_at) > Date.now()) return [];
+    const flower = gardenFlowers.find(item => item.id === request.flower_id && !item.removed_at && item.watered_on !== today);
+    return flower ? [flower] : [];
+}
+
+async function loadGardenWaterRequest() {
+    const result = await supabaseRequest('/rest/v1/rpc/garden_water_request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+    });
+    gardenWaterRequest = result && result.flower_id ? result : null;
+    scheduleGardenWaterRequestRepaint();
+    return gardenWaterRequest;
 }
 
 function renderGarden() {
@@ -2674,7 +2693,14 @@ function renderGarden() {
     gardenPlants.style.gridTemplateColumns = 'repeat(' + gardenColumns + ', minmax(0, 1fr))';
     gardenPlants.replaceChildren();
     if (gardenEmpty) gardenEmpty.hidden = visibleFlowers.length > 0;
-    if (gardenCount) gardenCount.textContent = visibleFlowers.length + (visibleFlowers.length === 1 ? ' flor' : ' flores') + ' en su jardín · ' + flowersToWater.length + ' piden agua';
+    if (gardenCount) {
+        const flowerLabel = visibleFlowers.length + (visibleFlowers.length === 1 ? ' flor' : ' flores') + ' en su jardín';
+        gardenCount.textContent = flowerLabel + (flowersToWater.length
+            ? ' · una flor pide agua ahora'
+            : gardenWaterRequest && gardenWaterRequest.available_at
+                ? ' · próxima flor en ' + gardenRequestWaitLabel()
+                : ' · pronto una flor pedirá agua');
+    }
     if (gardenRestoreButton) gardenRestoreButton.disabled = gardenBusy || removedFlowers.length === 0;
     if (gardenShowMessageButton) gardenShowMessageButton.disabled = gardenBusy || !selectedFlower;
     if (gardenWaterButton) {
@@ -2682,7 +2708,7 @@ function renderGarden() {
         gardenWaterButton.setAttribute('aria-pressed', String(gardenWaterMode));
         gardenWaterButton.textContent = flowersToWater.length
             ? gardenWaterMode ? 'Ahora elige una flor sedienta 💧' : 'Elegir flor para regar 💧'
-            : 'Todas hidratadas hoy 🌿';
+            : 'Próxima flor en camino 🌿';
     }
     if (gardenShovelButton) {
         gardenShovelButton.disabled = gardenBusy || visibleFlowers.length === 0;
@@ -2745,6 +2771,7 @@ async function loadGardenFlowers() {
     try {
         const rows = await supabaseRequest('/rest/v1/garden_flowers?select=id,memory_id,color,created_at,removed_at,watered_on&order=created_at.asc,id.asc&limit=1000');
         gardenFlowers = Array.isArray(rows) ? rows : [];
+        await loadGardenWaterRequest();
         sharedMemories.filter(memory => memory.kind === 'diary').forEach(memory => gardenMemoryCache.set(memory.id, memory));
         let messageLoadFailed = false;
         const missingMemoryIds = [...new Set(gardenFlowers.map(flower => flower.memory_id))].filter(id => !gardenMemoryCache.has(id));
@@ -2757,10 +2784,10 @@ async function loadGardenFlowers() {
                 messageLoadFailed = true;
             }
         }
-        setStatus(gardenStatus, messageLoadFailed ? 'Las flores cargaron; algunos mensajes no están disponibles por ahora.' : 'Cada entrada del diario vive aquí como una flor compartida.');
+        setStatus(gardenStatus, messageLoadFailed ? 'Las flores cargaron; algunos mensajes no están disponibles por ahora.' : 'Sus flores pedirán agua al azar, de una en una, durante el día 🌷💧');
         renderGarden();
     } catch (error) {
-        setStatus(gardenStatus, (error.message || 'No se pudo cargar el jardín.') + ' Ejecuta supabase/add-virtual-garden-house.sql y supabase/add-garden-watering.sql en Supabase > SQL Editor.');
+        setStatus(gardenStatus, (error.message || 'No se pudo cargar el jardín.') + ' Ejecuta las migraciones supabase/add-virtual-garden-house.sql, supabase/add-garden-watering.sql, supabase/add-shared-store.sql y supabase/add-pet-store-expansion.sql en Supabase > SQL Editor.');
     }
 }
 
@@ -2776,6 +2803,7 @@ async function patchGardenFlower(flower, removedAt) {
         const updated = Array.isArray(rows) ? rows[0] : null;
         if (!updated) throw new Error('La flor ya cambió desde otro dispositivo. Actualizando el jardín…');
         gardenFlowers = gardenFlowers.map(item => item.id === updated.id ? updated : item);
+        await loadGardenWaterRequest().catch(() => {});
         gardenShovelMode = false;
         setStatus(gardenStatus, removedAt ? 'La flor quedó guardada en la pala; pueden restaurarla cuando quieran. 🌱' : '¡La flor volvió a su jardín! 🌷');
     } catch (error) {
@@ -2845,13 +2873,19 @@ async function waterGardenFlower(flower) {
         const updated = result && result.flower;
         if (!updated) throw new Error('Esta flor ya recibió agua desde otro dispositivo. Actualizando el jardín…');
         gardenFlowers = gardenFlowers.map(item => item.id === updated.id ? updated : item);
-        sharedStore = Object.assign({}, sharedStore || { id: 1, items: [] }, { coins: Number(result.coins) || 0 });
+        gardenWaterRequest = result && result.flower_id ? result : null;
+        scheduleGardenWaterRequestRepaint();
+        sharedStore = Object.assign({}, sharedStore || { id: 1, items: [] }, {
+            coins: Number(result.coins) || 0,
+            water_request_flower_id: gardenWaterRequest && gardenWaterRequest.flower_id,
+            water_request_at: gardenWaterRequest && gardenWaterRequest.available_at
+        });
         renderStore();
         selectedGardenFlowerId = updated.id;
         gardenWaterMode = false;
-        setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! Ganaron una moneda para la tienda 🪙💧🌷');
+        setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! Ganaron una moneda; otra flor pedirá agua más tarde 🪙💧🌷');
     } catch (error) {
-        setStatus(gardenStatus, (error.message || 'No se pudo regar la flor.') + (error.status === 404 ? ' Ejecuta supabase/add-shared-store.sql en Supabase > SQL Editor.' : ''));
+        setStatus(gardenStatus, (error.message || 'No se pudo regar la flor.') + (error.status === 404 ? ' Ejecuta supabase/add-pet-store-expansion.sql en Supabase > SQL Editor.' : ''));
         await loadGardenFlowers();
     } finally {
         gardenBusy = false;
@@ -2895,16 +2929,33 @@ const storeProducts = [
     { id: 'outfit:moon-pajamas', category: 'outfit', title: 'Pijama de luna', icon: '🌙', description: 'Un pijamita azul noche lleno de estrellitas.', price: 12 },
     { id: 'outfit:royal-cape', category: 'outfit', title: 'Capita real', icon: '👑', description: 'Una capa de terciopelo con broche de corazón.', price: 16 },
     { id: 'outfit:adventurer', category: 'outfit', title: 'Explorador del bosque', icon: '🌲', description: 'Un chaleco verde para las aventuras de Nube.', price: 14 },
+    { id: 'outfit:cloud-hoodie', category: 'outfit', title: 'Hoodie de nubecita', icon: '☁️', description: 'Sudaderita celeste, suave y con una nube bordada.', price: 13 },
+    { id: 'outfit:strawberry-picnic', category: 'outfit', title: 'Picnic de fresita', icon: '🍓', description: 'Overol rojo cereza con hojitas y botones de oro.', price: 16 },
+    { id: 'outfit:astronaut', category: 'outfit', title: 'Pequeño astronauta', icon: '🚀', description: 'Traje espacial acolchado para explorar su universo.', price: 24 },
+    { id: 'outfit:moon-wizard', category: 'outfit', title: 'Mago de la luna', icon: '🪄', description: 'Túnica de medianoche con estrellas y sombrero mágico.', price: 22 },
+    { id: 'outfit:barista', category: 'outfit', title: 'Barista de corazones', icon: '☕', description: 'Delantal de cafetería con un latte dibujado en el pecho.', price: 18 },
+    { id: 'outfit:detective', category: 'outfit', title: 'Detective de recuerdos', icon: '🕵️', description: 'Gabardina y gorrito para investigar quién dio más besitos.', price: 20 },
     { id: 'accessory:heart-glasses', category: 'accessory', title: 'Lentes de corazoncito', icon: '💗', description: 'Para mirar su mundo con mucho amor.', price: 8 },
     { id: 'accessory:flower-crown', category: 'accessory', title: 'Coronita de flores', icon: '🌼', description: 'Flores pequeñitas para su cabecita.', price: 9 },
     { id: 'accessory:star-scarf', category: 'accessory', title: 'Bufandita estelar', icon: '✨', description: 'Suave, calientita y con destellos.', price: 7 },
+    { id: 'accessory:heart-chain', category: 'accessory', title: 'Cadena de corazón', icon: '💛', description: 'Un colgantito de corazón para Nube, completamente gratis.', price: 0, free: true },
+    { id: 'accessory:xo-chain', category: 'accessory', title: 'Cadena XO estilo The Weeknd', icon: '✖️', description: 'Cadena plateada con un dije XO brillante.', price: 14 },
+    { id: 'accessory:six-seven-collar', category: 'accessory', title: 'Collar SIX SEVEN', icon: '6️⃣', description: 'Un collar negro y dorado con su dije 67.', price: 11 },
+    { id: 'accessory:moon-pendant', category: 'accessory', title: 'Dije de lunita', icon: '🌙', description: 'Una media luna dorada para pasear bajo las estrellas.', price: 10 },
+    { id: 'accessory:strawberry-bandana', category: 'accessory', title: 'Pañuelo de fresitas', icon: '🍓', description: 'Un pañuelito rojo con semillas bordadas y hojas verdes.', price: 9 },
+    { id: 'accessory:pearl-collar', category: 'accessory', title: 'Collar de perlas', icon: '🤍', description: 'Perlitas con un pequeño brillo rosa en el centro.', price: 12 },
+    { id: 'scene:aurora', category: 'scene', title: 'Aurora boreal', icon: '🌌', description: 'Cielo nocturno con cintas verdes y violetas de luz.', price: 24 },
+    { id: 'scene:cherry-blossom', category: 'scene', title: 'Atardecer de sakura', icon: '🌸', description: 'Un caminito rosado bajo pétalos de cerezo.', price: 18 },
+    { id: 'scene:underwater', category: 'scene', title: 'Reino submarino', icon: '🫧', description: 'Agua turquesa, burbujitas y rayos de sol marinos.', price: 22 },
+    { id: 'scene:starry-night', category: 'scene', title: 'Noche estrellada', icon: '🌠', description: 'Un cielo índigo con estrellas y una luna creciente.', price: 17 },
+    { id: 'scene:rainy-window', category: 'scene', title: 'Ventana lluviosa', icon: '🌧️', description: 'Una tarde acogedora con lluvia y luces color miel.', price: 16 },
     { id: 'food:portion', category: 'food', title: 'Porción de comida', icon: '🍖', description: 'Una porción extra para consentir a Nube.', price: 2 },
     { id: 'decor:rose-arch', category: 'decor', title: 'Arco de rosas', icon: '🌹', description: 'Un arco romántico para cualquier habitación.', price: 18, decorId: 'rose-arch', group: 'Jardín', colorHex: '#d76f91' },
     { id: 'decor:moon-lamp', category: 'decor', title: 'Lámpara de luna', icon: '🌙', description: 'Luz cálida para iluminar su sala compartida.', price: 14, decorId: 'moon-lamp', group: 'Sala', colorHex: '#9a86c8' },
     { id: 'decor:heart-piano', category: 'decor', title: 'Piano de corazones', icon: '🎹', description: 'Un piano especial para llenar la sala de música.', price: 20, decorId: 'heart-piano', group: 'Sala', colorHex: '#cf6689' },
     { id: 'decor:wishing-well', category: 'decor', title: 'Pozo de los deseos', icon: '✨', description: 'Cada moneda trae un deseo bonito a su jardín.', price: 16, decorId: 'wishing-well', group: 'Jardín', colorHex: '#73a8a0' }
 ];
-const storeCategoryNames = { outfit: 'Traje', accessory: 'Accesorio', food: 'Comida', decor: 'Decoración especial' };
+const storeCategoryNames = { outfit: 'Traje', accessory: 'Accesorio', scene: 'Escenario', food: 'Comida', decor: 'Decoración especial' };
 houseDecorTypes.forEach((type, typeIndex) => {
     houseDecorStyles.forEach((style, styleIndex) => {
         houseDecorColors.forEach((color, colorIndex) => {
@@ -4229,7 +4280,7 @@ function renderStore() {
     visibleProducts.forEach(product => {
         const owned = product.category !== 'food' && storeOwns(product.id);
         const card = document.createElement('article');
-        card.className = 'store-product-card store-product-' + product.category + (owned ? ' is-owned' : '');
+        card.className = 'store-product-card store-product-' + product.category + (owned ? ' is-owned' : '') + (product.free ? ' is-free' : '');
         const top = document.createElement('div');
         top.className = 'store-product-top';
         const icon = document.createElement('span');
@@ -4238,7 +4289,7 @@ function renderStore() {
         icon.setAttribute('aria-hidden', 'true');
         const price = document.createElement('span');
         price.className = 'store-price';
-        price.textContent = product.price + ' 🪙';
+        price.textContent = product.free ? 'Gratis ♡' : product.price + ' 🪙';
         top.append(icon, price);
         const title = document.createElement('h3');
         title.textContent = product.title;
@@ -4252,7 +4303,9 @@ function renderStore() {
             ? Boolean(sharedPet && sharedPet.outfit === product.id.slice('outfit:'.length))
             : product.category === 'accessory'
                 ? Boolean(sharedPet && sharedPet.accessory === product.id.slice('accessory:'.length))
-                : false;
+                : product.category === 'scene'
+                    ? Boolean(sharedPet && sharedPet.scene === product.id.slice('scene:'.length))
+                    : false;
         const isPlaced = product.category === 'decor' && storeProductIsPlaced(product);
         if (owned && product.category === 'outfit') {
             action.dataset.storeAction = 'equip-outfit';
@@ -4262,13 +4315,27 @@ function renderStore() {
             action.dataset.storeAction = isEquipped ? 'unequip-accessory' : 'equip-accessory';
             action.textContent = isEquipped ? 'Quitar accesorio ↶' : 'Ponerle accesorio ✨';
             action.disabled = storeBusy || !sharedPet;
+        } else if (owned && product.category === 'scene') {
+            action.dataset.storeAction = 'equip-scene';
+            action.textContent = isEquipped ? 'Escenario actual ✓' : 'Usar escenario 🌈';
+            action.disabled = storeBusy || isEquipped || !sharedPet;
         } else if (owned && product.category === 'decor') {
             action.dataset.storeAction = 'place-decor';
             action.textContent = isPlaced ? 'Ya está en la casa ✓' : 'Colocar en la casa 🏡';
             action.disabled = storeBusy || isPlaced || !virtualHouse;
         } else {
             action.dataset.storeAction = 'buy';
-            action.textContent = product.category === 'food' ? 'Comprar una porción 🍖' : 'Comprar tesoro ✨';
+            action.textContent = product.free
+                ? 'Obtener gratis ♡'
+                : product.category === 'food'
+                    ? 'Comprar una porción 🍖'
+                    : product.category === 'scene'
+                        ? 'Comprar escenario 🌈'
+                        : product.category === 'outfit'
+                            ? 'Comprar traje 🎀'
+                            : product.category === 'accessory'
+                                ? 'Comprar accesorio ✨'
+                                : 'Comprar tesoro ✨';
             action.disabled = storeBusy || !sharedStore || Number(sharedStore.coins) < product.price;
         }
         card.append(top, title, description, action);
@@ -4308,14 +4375,14 @@ async function loadSharedStore() {
         return;
     }
     try {
-        const rows = await supabaseRequest('/rest/v1/shared_store?select=id,coins,items&id=eq.1&limit=1');
+        const rows = await supabaseRequest('/rest/v1/shared_store?select=id,coins,items,water_request_flower_id,water_request_at&id=eq.1&limit=1');
         sharedStore = Array.isArray(rows) ? rows[0] || null : null;
         if (!sharedStore) throw new Error('No se encontró su monedero compartido.');
         setStatus(storeStatus, 'Cada flor regada les suma una moneda compartida. ¡A juntar tesoros! 🌷🪙');
         renderStore();
     } catch (error) {
         renderStore();
-        setStatus(storeStatus, (error.message || 'No se pudo abrir la tienda.') + ' Ejecuta supabase/add-shared-store.sql en Supabase > SQL Editor.');
+        setStatus(storeStatus, (error.message || 'No se pudo abrir la tienda.') + ' Ejecuta supabase/add-shared-store.sql y supabase/add-pet-store-expansion.sql en Supabase > SQL Editor.');
     }
 }
 
@@ -4337,21 +4404,23 @@ async function purchaseStoreItem(product) {
         });
         sharedStore = Object.assign({}, sharedStore, {
             coins: Number(result && result.coins) || 0,
-            items: Array.isArray(result && result.items) ? result.items : sharedStore.items
+            items: Array.isArray(result && result.items) ? result.items : sharedStore.items,
+            water_request_flower_id: sharedStore.water_request_flower_id,
+            water_request_at: sharedStore.water_request_at
         });
         if (purchaseAudio && siteSoundEnabled) playTinyChime([523, 659, 784, 1046, 1318], .42);
         if (product.category === 'food') {
             await loadPetState().catch(() => {});
             setStatus(storeStatus, '¡Una porción recién hecha para Nube! 🦴');
-        } else if (product.category === 'outfit' || product.category === 'accessory') {
+        } else if (product.category === 'outfit' || product.category === 'accessory' || product.category === 'scene') {
             await loadPetState().catch(() => {});
-            setStatus(storeStatus, '¡Su tesoro quedó guardado y Nube ya lo está usando! 🤍');
+            setStatus(storeStatus, product.category === 'scene' ? '¡Nuevo escenario listo para sus aventuras! 🌈' : '¡Su tesoro quedó guardado y Nube ya lo está usando! 🤍');
         } else {
             await loadVirtualHouse();
             setStatus(storeStatus, '¡Decoración especial desbloqueada! Ya pueden colocarla en la casa. ✨');
         }
     } catch (error) {
-        setStatus(storeStatus, (error.message || 'No se completó la compra.') + ' Verifiquen que ejecutaron supabase/add-shared-store.sql.');
+        setStatus(storeStatus, (error.message || 'No se completó la compra.') + ' Verifiquen que ejecutaron supabase/add-shared-store.sql y supabase/add-pet-store-expansion.sql.');
     } finally {
         storeBusy = false;
         renderStore();
@@ -4365,6 +4434,8 @@ async function equipStoreItem(product, action = 'equip') {
             await savePetChanges({ outfit: product.id.slice('outfit:'.length) }, '¡Su cachorrito quedó precioso con su nuevo traje! 🎀');
         } else if (product.category === 'accessory') {
             await savePetChanges({ accessory: action === 'remove' ? 'none' : product.id.slice('accessory:'.length) }, action === 'remove' ? 'Nube ya está sin accesorio, tan bonito como siempre. 🤍' : '¡El accesorio le queda divino a Nube! ✨');
+        } else if (product.category === 'scene') {
+            await savePetChanges({ scene: product.id.slice('scene:'.length) }, '¡Nuevo escenario guardado para sus aventuras! 🌈');
         }
     } catch (error) {
         setStatus(storeStatus, error.message || 'No se pudo cambiar el accesorio.');
@@ -4397,7 +4468,7 @@ if (storeProductsContainer) {
         const product = storeProducts.find(item => item.id === button.dataset.itemId);
         if (!product) return;
         if (button.dataset.storeAction === 'buy') purchaseStoreItem(product);
-        else if (button.dataset.storeAction === 'equip-outfit' || button.dataset.storeAction === 'equip-accessory') equipStoreItem(product);
+        else if (button.dataset.storeAction === 'equip-outfit' || button.dataset.storeAction === 'equip-accessory' || button.dataset.storeAction === 'equip-scene') equipStoreItem(product);
         else if (button.dataset.storeAction === 'unequip-accessory') equipStoreItem(product, 'remove');
         else if (button.dataset.storeAction === 'place-decor') placeStoreDecoration(product);
     });
