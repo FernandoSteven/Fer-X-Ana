@@ -2296,6 +2296,162 @@ function playSoftButtonSound() {
     oscillator.stop(now + sound.duration + .015);
 }
 
+function playPuppyBark(context, startAt, pitch, volume) {
+    const bark = context.createOscillator();
+    const barkFilter = context.createBiquadFilter();
+    const barkGain = context.createGain();
+    bark.type = 'sawtooth';
+    bark.frequency.setValueAtTime(pitch, startAt);
+    bark.frequency.exponentialRampToValueAtTime(Math.max(75, pitch * .48), startAt + .095);
+    bark.frequency.exponentialRampToValueAtTime(Math.max(90, pitch * .65), startAt + .17);
+    barkFilter.type = 'lowpass';
+    barkFilter.frequency.setValueAtTime(1250, startAt);
+    barkFilter.frequency.exponentialRampToValueAtTime(720, startAt + .18);
+    barkGain.gain.setValueAtTime(.0001, startAt);
+    barkGain.gain.exponentialRampToValueAtTime(volume, startAt + .014);
+    barkGain.gain.exponentialRampToValueAtTime(.0001, startAt + .19);
+    bark.connect(barkFilter);
+    barkFilter.connect(barkGain);
+    barkGain.connect(context.destination);
+    bark.start(startAt);
+    bark.stop(startAt + .205);
+
+    const noiseBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * .16), context.sampleRate);
+    const noiseData = noiseBuffer.getChannelData(0);
+    for (let index = 0; index < noiseData.length; index += 1) {
+        noiseData[index] = (Math.random() * 2 - 1) * (1 - index / noiseData.length);
+    }
+    const noise = context.createBufferSource();
+    const noiseFilter = context.createBiquadFilter();
+    const noiseGain = context.createGain();
+    noise.buffer = noiseBuffer;
+    noiseFilter.type = 'lowpass';
+    noiseFilter.frequency.value = 1050;
+    noiseGain.gain.setValueAtTime(.0001, startAt);
+    noiseGain.gain.exponentialRampToValueAtTime(volume * .38, startAt + .012);
+    noiseGain.gain.exponentialRampToValueAtTime(.0001, startAt + .15);
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(context.destination);
+    noise.start(startAt);
+    noise.stop(startAt + .16);
+}
+
+function playPetEatingSound() {
+    const context = getAudioContext();
+    if (!context) return;
+    const now = context.currentTime;
+    playPuppyBark(context, now, 285, .035);
+    playPuppyBark(context, now + .2, 245, .03);
+    const bell = context.createOscillator();
+    const bellGain = context.createGain();
+    bell.type = 'sine';
+    bell.frequency.setValueAtTime(880, now + .42);
+    bell.frequency.exponentialRampToValueAtTime(660, now + .72);
+    bellGain.gain.setValueAtTime(.0001, now + .42);
+    bellGain.gain.exponentialRampToValueAtTime(.018, now + .47);
+    bellGain.gain.exponentialRampToValueAtTime(.0001, now + .74);
+    bell.connect(bellGain);
+    bellGain.connect(context.destination);
+    bell.start(now + .42);
+    bell.stop(now + .76);
+}
+
+function playPuppyExerciseSound() {
+    const context = getAudioContext();
+    if (!context) return;
+    const now = context.currentTime;
+    [0, .14, .28].forEach((offset, index) => {
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        tone.type = index === 1 ? 'triangle' : 'sine';
+        tone.frequency.setValueAtTime([190, 245, 310][index], now + offset);
+        tone.frequency.exponentialRampToValueAtTime([115, 150, 190][index], now + offset + .085);
+        gain.gain.setValueAtTime(.0001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(.035, now + offset + .012);
+        gain.gain.exponentialRampToValueAtTime(.0001, now + offset + .11);
+        tone.connect(gain);
+        gain.connect(context.destination);
+        tone.start(now + offset);
+        tone.stop(now + offset + .12);
+    });
+    [784, 988].forEach((frequency, index) => {
+        const chime = context.createOscillator();
+        const chimeGain = context.createGain();
+        const start = now + .38 + index * .13;
+        chime.type = 'sine';
+        chime.frequency.value = frequency;
+        chimeGain.gain.setValueAtTime(.0001, start);
+        chimeGain.gain.exponentialRampToValueAtTime(.018, start + .018);
+        chimeGain.gain.exponentialRampToValueAtTime(.0001, start + .2);
+        chime.connect(chimeGain);
+        chimeGain.connect(context.destination);
+        chime.start(start);
+        chime.stop(start + .21);
+    });
+}
+
+function playTinyChime(frequencies, duration = .24) {
+    const context = getAudioContext();
+    if (!context) return;
+    const now = context.currentTime;
+    frequencies.forEach((frequency, index) => {
+        const start = now + index * .075;
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        tone.type = 'sine';
+        tone.frequency.value = frequency;
+        gain.gain.setValueAtTime(.0001, start);
+        gain.gain.exponentialRampToValueAtTime(.02, start + .018);
+        gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+        tone.connect(gain);
+        gain.connect(context.destination);
+        tone.start(start);
+        tone.stop(start + duration + .01);
+    });
+}
+
+function playHouseWoodTap() {
+    const context = getAudioContext();
+    if (!context) return;
+    const now = context.currentTime;
+    const tone = context.createOscillator();
+    const gain = context.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(245, now);
+    tone.frequency.exponentialRampToValueAtTime(125, now + .12);
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(.035, now + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + .15);
+    tone.connect(gain);
+    gain.connect(context.destination);
+    tone.start(now);
+    tone.stop(now + .16);
+    playTinyChime([659, 784], .19);
+}
+
+function playButtonActionSound(button) {
+    if (button.id === 'pet-feed') {
+        playPetEatingSound();
+    } else if (button.id === 'pet-exercise') {
+        playPuppyExerciseSound();
+    } else if (button.id === 'garden-water') {
+        playTinyChime([523, 659, 784, 1046], .34);
+    } else if (button.id === 'garden-show-message') {
+        playTinyChime([659, 880, 1046], .3);
+    } else if (button.classList.contains('garden-flower') || button.id === 'garden-restore') {
+        playTinyChime([784, 1046, 1318], .28);
+    } else if (button.id === 'garden-shovel') {
+        playTinyChime([494, 587], .2);
+    } else if (button.classList.contains('house-decoration-choice')) {
+        playHouseWoodTap();
+    } else if (button.classList.contains('house-placed-item')) {
+        playTinyChime([740, 587], .2);
+    } else {
+        playSoftButtonSound();
+    }
+}
+
 function syncSiteSoundButton() {
     const button = document.getElementById('site-sound-toggle');
     if (!button) return;
@@ -2315,7 +2471,7 @@ if (siteSoundToggle) {
 
 document.addEventListener('click', event => {
     const button = event.target.closest && event.target.closest('button');
-    if (button && !button.disabled && siteSoundEnabled) playSoftButtonSound();
+    if (button && !button.disabled && siteSoundEnabled) playButtonActionSound(button);
 }, true);
 
 function stopGardenMusic() {
@@ -2395,21 +2551,71 @@ if (gardenMusicToggle) {
 let gardenFlowers = [];
 let gardenShovelMode = false;
 let gardenBusy = false;
+let selectedGardenFlowerId = null;
+const gardenMemoryCache = new Map();
 const gardenBed = document.getElementById('garden-bed');
+const gardenPlants = document.getElementById('garden-plants');
 const gardenEmpty = document.getElementById('garden-empty');
 const gardenCount = document.getElementById('garden-count');
 const gardenStatus = document.getElementById('garden-status');
 const gardenShovelButton = document.getElementById('garden-shovel');
 const gardenRestoreButton = document.getElementById('garden-restore');
+const gardenShowMessageButton = document.getElementById('garden-show-message');
+const gardenWaterButton = document.getElementById('garden-water');
+const gardenMemoryMessage = document.getElementById('garden-memory-message');
+const gardenMemoryTitle = document.getElementById('garden-memory-title');
+const gardenMemoryDate = document.getElementById('garden-memory-date');
+const gardenMemoryContent = document.getElementById('garden-memory-content');
+
+function gardenMemoryForFlower(flower) {
+    if (!flower) return null;
+    return sharedMemories.find(memory => memory.id === flower.memory_id) || gardenMemoryCache.get(flower.memory_id) || null;
+}
+
+function gardenWaterHash(flowerId, day) {
+    const value = String(flowerId) + ':' + String(day);
+    let hash = 2166136261;
+    for (let index = 0; index < value.length; index += 1) {
+        hash ^= value.charCodeAt(index);
+        hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+}
+
+function gardenFlowersToWater() {
+    const today = petDayKey();
+    const available = gardenFlowers.filter(flower => !flower.removed_at && flower.watered_on !== today);
+    let due = available.filter(flower => gardenWaterHash(flower.id, today) % 100 < 30);
+    if (!due.length && available.length) {
+        const dayIndex = Math.floor(Date.parse(today + 'T00:00:00Z') / 86400000);
+        due = [available[dayIndex % available.length]];
+    }
+    return due;
+}
 
 function renderGarden() {
-    if (!gardenBed) return;
+    if (!gardenBed || !gardenPlants) return;
     const visibleFlowers = gardenFlowers.filter(flower => !flower.removed_at);
     const removedFlowers = gardenFlowers.filter(flower => flower.removed_at);
-    gardenBed.replaceChildren();
+    const flowersToWater = gardenFlowersToWater();
+    const flowersToWaterIds = new Set(flowersToWater.map(flower => flower.id));
+    const selectedFlower = visibleFlowers.find(flower => flower.id === selectedGardenFlowerId) || null;
+    if (!selectedFlower) selectedGardenFlowerId = null;
+    const gardenColumns = window.matchMedia('(max-width: 700px)').matches ? 4 : 9;
+    const gardenRows = Math.max(1, Math.ceil(visibleFlowers.length / gardenColumns));
+    gardenBed.style.setProperty('--garden-scene-height', Math.max(470, 160 + gardenRows * 88 + 28) + 'px');
+    gardenPlants.style.gridTemplateColumns = 'repeat(' + gardenColumns + ', minmax(0, 1fr))';
+    gardenPlants.replaceChildren();
     if (gardenEmpty) gardenEmpty.hidden = visibleFlowers.length > 0;
-    if (gardenCount) gardenCount.textContent = visibleFlowers.length + (visibleFlowers.length === 1 ? ' flor en su jardín' : ' flores en su jardín');
+    if (gardenCount) gardenCount.textContent = visibleFlowers.length + (visibleFlowers.length === 1 ? ' flor' : ' flores') + ' en su jardín · ' + flowersToWater.length + ' piden agua';
     if (gardenRestoreButton) gardenRestoreButton.disabled = gardenBusy || removedFlowers.length === 0;
+    if (gardenShowMessageButton) gardenShowMessageButton.disabled = gardenBusy || !selectedFlower;
+    if (gardenWaterButton) {
+        gardenWaterButton.disabled = gardenBusy || flowersToWater.length === 0;
+        gardenWaterButton.textContent = flowersToWater.length
+            ? 'Dar agua a ' + flowersToWater.length + (flowersToWater.length === 1 ? ' flor 💧' : ' flores 💧')
+            : 'Todas hidratadas hoy 🌿';
+    }
     if (gardenShovelButton) {
         gardenShovelButton.disabled = gardenBusy || visibleFlowers.length === 0;
         gardenShovelButton.setAttribute('aria-pressed', String(gardenShovelMode));
@@ -2418,38 +2624,65 @@ function renderGarden() {
     visibleFlowers.forEach((flower, index) => {
         const item = document.createElement('button');
         item.type = 'button';
-        item.className = 'garden-flower';
+        const needsWater = flowersToWaterIds.has(flower.id);
+        const isSelected = flower.id === selectedGardenFlowerId;
+        item.className = 'garden-flower' + (needsWater ? ' needs-water' : '') + (isSelected ? ' is-selected' : '');
         item.style.setProperty('--flower-color', flower.color || '#e783a8');
         item.disabled = gardenBusy;
-        item.setAttribute('aria-label', gardenShovelMode ? 'Quitar la flor ' + (index + 1) : 'Flor ' + (index + 1));
-        item.title = gardenShovelMode ? 'Retirar esta flor con la pala' : 'Activa la pala para retirar esta flor';
+        const memory = gardenMemoryForFlower(flower);
+        const flowerName = 'Flor de recuerdo ' + (memory && memory.title ? memory.title : index + 1);
+        item.setAttribute('aria-label', gardenShovelMode ? 'Quitar ' + flowerName : flowerName + (needsWater ? ', necesita agua' : ', selecciona para ver el mensaje'));
+        item.setAttribute('aria-pressed', String(isSelected));
+        item.title = gardenShovelMode ? 'Retirar esta flor con la pala' : needsWater ? 'Necesita agua hoy; selecciónala para ver su recuerdo' : 'Seleccionar y mostrar el recuerdo que hizo crecer esta flor';
         const bloom = document.createElement('span');
         bloom.className = 'garden-flower-bloom';
         bloom.textContent = ['🌷', '🌼', '🌸', '🌺', '💐'][index % 5];
         const label = document.createElement('span');
         label.className = 'garden-flower-label';
-        label.textContent = 'Recuerdo ' + (index + 1);
+        label.textContent = needsWater ? 'Pide agua 💧' : 'Recuerdo ' + (index + 1);
         item.append(bloom, label);
         item.addEventListener('click', () => {
             if (!gardenShovelMode) {
-                setStatus(gardenStatus, 'Activen la pala para escoger qué flor retirar.');
+                selectedGardenFlowerId = flower.id;
+                if (gardenMemoryMessage) gardenMemoryMessage.hidden = true;
+                setStatus(gardenStatus, needsWater ? 'Esta flor quiere un poquito de agua y guarda un recuerdo suyo 💧' : 'Flor seleccionada. Pulsen «Mostrar mensaje» para leer el recuerdo que la hizo crecer 💌');
+                renderGarden();
                 return;
             }
             removeGardenFlower(flower);
         });
-        gardenBed.append(item);
+        gardenPlants.append(item);
     });
 }
+
+let gardenResizeTimer = null;
+window.addEventListener('resize', () => {
+    if (!gardenBed) return;
+    clearTimeout(gardenResizeTimer);
+    gardenResizeTimer = setTimeout(renderGarden, 120);
+});
 
 async function loadGardenFlowers() {
     if (!supabaseReady || !gardenBed) return;
     try {
-        const rows = await supabaseRequest('/rest/v1/garden_flowers?select=id,memory_id,color,created_at,removed_at&order=created_at.asc&limit=1000');
+        const rows = await supabaseRequest('/rest/v1/garden_flowers?select=id,memory_id,color,created_at,removed_at,watered_on&order=created_at.asc&limit=1000');
         gardenFlowers = Array.isArray(rows) ? rows : [];
-        setStatus(gardenStatus, 'Cada entrada del diario planta una flor compartida.');
+        sharedMemories.filter(memory => memory.kind === 'diary').forEach(memory => gardenMemoryCache.set(memory.id, memory));
+        let messageLoadFailed = false;
+        const missingMemoryIds = [...new Set(gardenFlowers.map(flower => flower.memory_id))].filter(id => !gardenMemoryCache.has(id));
+        for (let start = 0; start < missingMemoryIds.length; start += 80) {
+            const batch = missingMemoryIds.slice(start, start + 80);
+            try {
+                const memories = await supabaseRequest('/rest/v1/memories?select=id,kind,title,content,created_at&id=in.(' + batch.map(encodeURIComponent).join(',') + ')&kind=eq.diary');
+                if (Array.isArray(memories)) memories.forEach(memory => gardenMemoryCache.set(memory.id, memory));
+            } catch {
+                messageLoadFailed = true;
+            }
+        }
+        setStatus(gardenStatus, messageLoadFailed ? 'Las flores cargaron; algunos mensajes no están disponibles por ahora.' : 'Cada entrada del diario vive aquí como una flor compartida.');
         renderGarden();
     } catch (error) {
-        setStatus(gardenStatus, (error.message || 'No se pudo cargar el jardín.') + ' Ejecuta supabase/add-virtual-garden-house.sql en Supabase > SQL Editor.');
+        setStatus(gardenStatus, (error.message || 'No se pudo cargar el jardín.') + ' Ejecuta supabase/add-virtual-garden-house.sql y supabase/add-garden-watering.sql en Supabase > SQL Editor.');
     }
 }
 
@@ -2492,6 +2725,57 @@ if (gardenRestoreButton) {
     gardenRestoreButton.addEventListener('click', async () => {
         const flower = gardenFlowers.filter(item => item.removed_at).sort((a, b) => String(b.removed_at).localeCompare(String(a.removed_at)))[0];
         if (flower) await patchGardenFlower(flower, null);
+    });
+}
+
+if (gardenShowMessageButton) {
+    gardenShowMessageButton.addEventListener('click', () => {
+        const flower = gardenFlowers.find(item => item.id === selectedGardenFlowerId && !item.removed_at);
+        const memory = gardenMemoryForFlower(flower);
+        if (!memory) {
+            setStatus(gardenStatus, 'No encontramos el mensaje de esta flor. Recarguen el jardín y vuelvan a seleccionarla.');
+            return;
+        }
+        if (gardenMemoryTitle) gardenMemoryTitle.textContent = memory.title || 'Un recuerdo nuestro';
+        if (gardenMemoryContent) gardenMemoryContent.textContent = memory.content || 'Este recuerdo no tiene texto.';
+        if (gardenMemoryDate) {
+            gardenMemoryDate.textContent = memory.created_at ? new Date(memory.created_at).toLocaleString('es') : '';
+            gardenMemoryDate.dateTime = memory.created_at || '';
+        }
+        if (gardenMemoryMessage) gardenMemoryMessage.hidden = false;
+    });
+}
+
+const gardenMemoryClose = document.getElementById('garden-memory-close');
+if (gardenMemoryClose && gardenMemoryMessage) {
+    gardenMemoryClose.addEventListener('click', () => { gardenMemoryMessage.hidden = true; });
+}
+
+if (gardenWaterButton) {
+    gardenWaterButton.addEventListener('click', async () => {
+        if (gardenBusy) return;
+        const flowers = gardenFlowersToWater();
+        if (!flowers.length) return;
+        gardenBusy = true;
+        renderGarden();
+        try {
+            const ids = flowers.map(flower => encodeURIComponent(flower.id)).join(',');
+            const rows = await supabaseRequest('/rest/v1/garden_flowers?id=in.(' + ids + ')&removed_at=is.null', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+                body: JSON.stringify({ watered_on: petDayKey() })
+            });
+            if (!Array.isArray(rows) || rows.length === 0) throw new Error('Las flores ya recibieron agua desde otro dispositivo. Actualizando el jardín…');
+            const updatedById = new Map(rows.map(flower => [flower.id, flower]));
+            gardenFlowers = gardenFlowers.map(flower => updatedById.get(flower.id) || flower);
+            setStatus(gardenStatus, rows.length === 1 ? '¡Una flor recibió agua y quedó feliz! 💧🌷' : '¡' + rows.length + ' flores recibieron agua y quedaron felices! 💧🌷');
+        } catch (error) {
+            setStatus(gardenStatus, error.message || 'No se pudo regar el jardín.');
+            await loadGardenFlowers();
+        } finally {
+            gardenBusy = false;
+            renderGarden();
+        }
     });
 }
 
@@ -2638,6 +2922,7 @@ function renderVirtualHouse() {
     houseFloorRooms.forEach(floor => {
         const section = document.createElement('section');
         section.className = 'house-floor';
+        section.dataset.floor = String(floor.floor);
         const heading = document.createElement('div');
         heading.className = 'house-floor-heading';
         const title = document.createElement('h3');
@@ -2670,9 +2955,33 @@ function renderVirtualHouse() {
             roomCount.className = 'house-room-count';
             roomCount.textContent = houseRoomItems(floor.key, roomKey).length + ' colocadas';
             roomHeading.append(roomTitle, roomCount);
+            const scene = document.createElement('div');
+            scene.className = 'house-room-scene';
+            scene.setAttribute('aria-label', 'Vista de ' + roomName);
+            const sceneEmpty = document.createElement('span');
+            sceneEmpty.className = 'house-room-empty';
+            sceneEmpty.textContent = 'Lista para sus ideas ♡';
+            const sceneItems = document.createElement('div');
+            sceneItems.className = 'house-room-scene-items';
+            const selectedDecorations = houseRoomItems(floor.key, roomKey);
+            const visibleSceneItems = selectedDecorations.slice(-8);
+            visibleSceneItems.forEach((id, index) => {
+                const decor = houseDecorationCatalog.find(item => item.id === id);
+                if (!decor) return;
+                const object = document.createElement('span');
+                object.className = 'house-scene-object';
+                object.textContent = decor.icon;
+                object.title = decor.label;
+                object.style.gridColumn = String((index % 4) + 1);
+                object.style.gridRow = String(Math.floor((index % 8) / 4) + 1);
+                sceneItems.append(object);
+            });
+            sceneEmpty.hidden = selectedDecorations.length > 0;
+            scene.append(sceneEmpty, sceneItems);
             const placed = document.createElement('div');
             placed.className = 'house-placed-decorations';
-            houseRoomItems(floor.key, roomKey).forEach(id => {
+            placed.setAttribute('aria-label', 'Decoraciones colocadas en ' + roomName + ', selecciona una para quitarla');
+            selectedDecorations.forEach(id => {
                 const decor = houseDecorationCatalog.find(item => item.id === id);
                 if (!decor) return;
                 const chip = document.createElement('button');
@@ -2700,7 +3009,7 @@ function renderVirtualHouse() {
                 houseSearchText.set(floor.key + ':' + roomKey, search.value);
                 renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked);
             });
-            room.append(roomHeading, placed, searchLabel, search, results);
+            room.append(roomHeading, scene, placed, searchLabel, search, results);
             renderHouseSearchResults(floor.key, roomKey, results, search.value, luxuryUnlocked);
             roomsGrid.append(room);
         });

@@ -61,7 +61,10 @@ Para activar el traje de estudioso en una base de datos existente, ejecuta supab
 
 Al terminar las migraciones de recuerdos, galería e historial del cachorro, ejecuta una vez `supabase/add-virtual-garden-house.sql` en Supabase SQL Editor. Activa las reacciones del diario, el jardín compartido, la casa virtual y el nuevo escenario de atardecer.
 
+Para habilitar el riego compartido, ejecuta también `supabase/add-garden-watering.sql`. Algunas flores pedirán agua cada día; al regarlas, el riego queda guardado para todos.
+
 - Cada entrada nueva del diario planta una flor. La pala permite quitar una flor y restaurar la última retirada; también se plantan flores para entradas anteriores.
+- Seleccionar una flor y pulsar **Mostrar mensaje** abre la entrada del diario que la hizo crecer. **Dar agua** riega las flores que lo están pidiendo.
 - El jardín reproduce música ambiental suave cuando se toca su botón. Los botones tienen tres sonidos cortos, y su interruptor permite apagarlos en cada dispositivo.
 - Cada habitación cuenta con un buscador y un catálogo de 12,288 decoraciones. El lujo se desbloquea al resolver el acertijo diario, registrar tres recuerdos o alcanzar 10 kg con el cachorro; al desbloquearse, queda permanente.
 - El segundo piso abre al colocar 12 objetos en la planta baja; el tercero requiere 12 objetos en cada piso anterior. El contenido de la casa y el jardín es compartido.

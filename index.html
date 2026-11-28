@@ -457,16 +457,34 @@
             <section class="card garden-card" aria-labelledby="garden-title">
                 <span class="section-kicker">Un recuerdo, una flor; cada emoción hace crecer su jardín</span>
                 <h2 id="garden-title">Jardín virtual 🌷</h2>
-                <p>Cada nuevo registro del diario planta una flor de color distinto. Pueden quitar una flor con la pala y recuperar la última si fue por error.</p>
+                <p>Cada registro del diario hace crecer una flor. Selecciónenla para leer su recuerdo; algunas flores pedirán agua cada día. También pueden quitar flores con la pala y restaurar la última retirada.</p>
                 <div class="garden-toolbar">
                     <span id="garden-count" class="garden-count">Cargando sus flores…</span>
                     <button id="garden-music-toggle" class="action-btn garden-music-btn" type="button" aria-pressed="false">Música tranquila del jardín: apagada ♫</button>
                     <button id="garden-shovel" class="memory-action-btn" type="button" disabled>Usar la pala 🪏</button>
                     <button id="garden-restore" class="memory-action-btn" type="button" disabled>Restaurar la última flor ↶</button>
+                    <button id="garden-show-message" class="memory-action-btn" type="button" disabled>Mostrar mensaje 💌</button>
+                    <button id="garden-water" class="memory-action-btn" type="button" disabled>Todas hidratadas hoy 🌿</button>
                 </div>
                 <p id="garden-status" class="form-status" role="status" aria-live="polite"></p>
-                <div id="garden-empty" class="empty-state">Su jardín espera la primera historia 🌱</div>
-                <div id="garden-bed" class="garden-bed" aria-live="polite" aria-label="Flores del diario"></div>
+                <aside id="garden-memory-message" class="garden-memory-message" aria-live="polite" hidden>
+                    <div class="garden-memory-heading"><h3 id="garden-memory-title"></h3><button id="garden-memory-close" class="memory-action-btn" type="button" aria-label="Cerrar mensaje">Cerrar ×</button></div>
+                    <time id="garden-memory-date"></time>
+                    <p id="garden-memory-content"></p>
+                </aside>
+                <div id="garden-bed" class="garden-landscape" aria-label="Vista de su jardín compartido">
+                    <span class="garden-sun" aria-hidden="true">☀️</span>
+                    <span class="garden-cloud garden-cloud-one" aria-hidden="true">☁️</span>
+                    <span class="garden-cloud garden-cloud-two" aria-hidden="true">☁️</span>
+                    <span class="garden-butterfly garden-butterfly-one" aria-hidden="true">🦋</span>
+                    <span class="garden-butterfly garden-butterfly-two" aria-hidden="true">🦋</span>
+                    <div class="garden-hill garden-hill-back" aria-hidden="true"></div>
+                    <div class="garden-hill garden-hill-front" aria-hidden="true"></div>
+                    <div class="garden-fence" aria-hidden="true"><span>♡</span><span>♡</span><span>♡</span><span>♡</span><span>♡</span><span>♡</span><span>♡</span></div>
+                    <div class="garden-path" aria-hidden="true"></div>
+                    <div id="garden-empty" class="garden-empty-scene">Su jardín espera la primera historia 🌱<small>Una flor nueva crecerá por cada recuerdo</small></div>
+                    <div id="garden-plants" class="garden-plants" aria-live="polite" aria-label="Flores del diario"></div>
+                </div>
             </section>
         </div>
 
@@ -491,12 +509,16 @@
                 </section>
                 <p class="helper-text">Cada habitación tiene un buscador propio para encontrar entre más de 12,000 decoraciones. Los objetos de lujo se desbloquean al resolver un acertijo, escribir tres recuerdos o cuidar a su cachorro hasta 10 kg.</p>
                 <p id="house-status" class="form-status" role="status" aria-live="polite"></p>
-                <div id="house-floors" class="house-floors" aria-live="polite"></div>
+                <div class="house-world" aria-label="Vista de la casa compartida">
+                    <div class="house-roof-scene" aria-hidden="true"><span>♡</span><span class="house-roof-name">Su hogar de ensueño</span><span>♡</span></div>
+                    <div id="house-floors" class="house-floors" aria-live="polite"></div>
+                    <div class="house-foundation" aria-hidden="true"><span>🏡</span><span>Un hogar hecho de sus recuerdos</span><span>✨</span></div>
+                </div>
             </section>
         </div>
     </div>
     <!-- Vinculación con el archivo JS -->
     <script src="config.js"></script>
-    <script src="script.js?v=14"></script>
+    <script src="script.js?v=16"></script>
 </body>
 </html>
