@@ -2899,7 +2899,7 @@ async function waterGardenFlower(flower) {
         gardenWaterMode = false;
         setStatus(gardenStatus, '¡El agua llegó a ' + ((gardenMemoryForFlower(updated)?.title) || 'esta flor de recuerdo') + '! Ganaron una moneda; cada otra flor conserva su propio horario 🪙💧🌷');
     } catch (error) {
-        setStatus(gardenStatus, (error.message || 'No se pudo regar la flor.') + (error.status === 404 ? ' Ejecuta supabase/add-pet-store-expansion.sql en Supabase > SQL Editor.' : ''));
+        setStatus(gardenStatus, (error.message || 'No se pudo regar la flor.') + (error.status === 404 ? ' Ejecuta supabase/add-independent-flower-watering.sql en Supabase > SQL Editor.' : ''));
         await loadGardenFlowers();
     } finally {
         gardenBusy = false;

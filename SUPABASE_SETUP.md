@@ -61,7 +61,7 @@ Para activar el traje de estudioso en una base de datos existente, ejecuta supab
 
 Al terminar las migraciones de recuerdos, galería e historial del cachorro, ejecuta una vez `supabase/add-virtual-garden-house.sql` en Supabase SQL Editor. Activa las reacciones del diario, el jardín compartido, la casa virtual y el nuevo escenario de atardecer.
 
-Para habilitar el riego compartido, ejecuta también `supabase/add-garden-watering.sql`. La programación aleatoria de solicitudes se activa con la migración de la tienda descrita abajo.
+Para habilitar el riego compartido, ejecuta también `supabase/add-garden-watering.sql`. La programación independiente de las flores se activa con `supabase/add-independent-flower-watering.sql`, después de la migración de la tienda descrita abajo.
 
 - Cada entrada nueva del diario planta una flor. La pala permite quitar una flor y restaurar la última retirada; también se plantan flores para entradas anteriores.
 - Seleccionar una flor y pulsar **Mostrar mensaje** abre la entrada del diario que la hizo crecer. **Dar agua** riega las flores que lo están pidiendo.
