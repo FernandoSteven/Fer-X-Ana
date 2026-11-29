@@ -268,11 +268,21 @@ function songPlayerInfo(value) {
     return { type: 'link', src: safeUrl, linkLabel: 'Abrir canción ♫' };
 }
 
+const useVercelMediaProxy = window.location.hostname.toLowerCase().endsWith('.vercel.app');
+
+function publicStorageUrl(bucket, path) {
+    const encodedPath = String(path).split('/').map(encodeURIComponent).join('/');
+    if (useVercelMediaProxy) {
+        const mediaKind = bucket === storageBucket ? 'photos' : 'gallery';
+        return window.location.origin + '/media/' + mediaKind + '/' + encodedPath;
+    }
+    return supabaseUrl + '/storage/v1/object/public/' + bucket + '/' + encodedPath;
+}
+
 function publicPhotoUrl(path) {
     // Solo se muestran fotos subidas con el formato que usa esta página.
     if (!/^(?:songs|dedications)\/[0-9a-f-]{36}\.jpg$/i.test(String(path || ''))) return '';
-    return supabaseUrl + '/storage/v1/object/public/' + storageBucket + '/' + path
-        .split('/').map(encodeURIComponent).join('/');
+    return publicStorageUrl(storageBucket, path);
 }
 
 function formatEntryDate(value) {
@@ -1011,8 +1021,7 @@ const galleryPathPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 
 function publicGalleryUrl(path) {
     if (!galleryPathPattern.test(String(path || ''))) return '';
-    return supabaseUrl + '/storage/v1/object/public/' + galleryBucket + '/'
-        + String(path).split('/').map(encodeURIComponent).join('/');
+    return publicStorageUrl(galleryBucket, path);
 }
 
 async function uploadGalleryMedia(file) {

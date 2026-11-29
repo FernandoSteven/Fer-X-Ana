@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/media/photos/:path*",
+      "destination": "https://nxjtwkysxxzjwccahlvl.supabase.co/storage/v1/object/public/shared-memories/:path*"
+    },
+    {
+      "source": "/media/gallery/:path*",
+      "destination": "https://nxjtwkysxxzjwccahlvl.supabase.co/storage/v1/object/public/shared-gallery/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/media/:path*",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "public, max-age=21600, stale-while-revalidate=21600"
+        },
+        {
+          "key": "Vercel-Cache-Tag",
+          "value": "fer-x-ana-media"
+        }
+      ]
+    }
+  ]
+}
