@@ -363,6 +363,7 @@ async function uploadSharedPhoto(file, folder) {
         method: 'POST',
         headers: {
             'Content-Type': 'image/jpeg',
+            'Cache-Control': 'max-age=86400',
             'x-upsert': 'false'
         },
         body: blob
@@ -1051,7 +1052,11 @@ async function uploadGalleryMedia(file) {
     const path = crypto.randomUUID() + '.' + extension;
     await supabaseRequest('/storage/v1/object/' + galleryBucket + '/' + path, {
         method: 'POST',
-        headers: { 'Content-Type': contentType, 'x-upsert': 'false' },
+        headers: {
+            'Content-Type': contentType,
+            'Cache-Control': 'max-age=86400',
+            'x-upsert': 'false'
+        },
         body
     });
     return { path, mediaType };
@@ -1078,14 +1083,34 @@ function renderGalleryMedia(item, className) {
     const url = publicGalleryUrl(item.media_path);
     if (!url) return null;
     if (item.media_type === 'video') {
-        const video = document.createElement('video');
-        video.className = className;
-        video.src = url;
-        video.controls = true;
-        video.preload = 'metadata';
-        video.playsInline = true;
-        video.setAttribute('aria-label', 'Video: ' + (item.title || 'recuerdo'));
-        return video;
+        // Evita solicitar los metadatos de todos los videos al abrir la galería.
+        const loadButton = document.createElement('button');
+        loadButton.type = 'button';
+        loadButton.className = className + ' gallery-video-load';
+        loadButton.setAttribute('aria-label', 'Cargar y reproducir video: ' + (item.title || 'recuerdo'));
+
+        const icon = document.createElement('span');
+        icon.className = 'gallery-video-load-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = '▶';
+        const label = document.createElement('span');
+        label.className = 'gallery-video-load-label';
+        label.textContent = 'Toca para cargar y reproducir';
+        loadButton.append(icon, label);
+
+        loadButton.addEventListener('click', () => {
+            const video = document.createElement('video');
+            video.className = className;
+            video.controls = true;
+            video.preload = 'metadata';
+            video.playsInline = true;
+            video.setAttribute('aria-label', 'Video: ' + (item.title || 'recuerdo'));
+            video.src = url;
+            loadButton.replaceWith(video);
+            video.play().catch(() => {});
+        }, { once: true });
+
+        return loadButton;
     }
     const image = document.createElement('img');
     image.className = className;

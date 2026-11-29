@@ -919,6 +919,47 @@ body > .container {
 video.gallery-media {
     object-fit: contain;
 }
+.gallery-video-load {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 170px;
+    padding: 18px;
+    border: 0;
+    border-radius: 0;
+    color: #87475f;
+    background:
+        radial-gradient(circle at 50% 37%, rgba(255, 255, 255, .94) 0 38px, transparent 39px),
+        linear-gradient(145deg, #f8dce9, #f5e8f8 52%, #e8e9fa);
+    cursor: pointer;
+    transition: filter .2s ease, transform .2s ease;
+}
+.gallery-video-load:hover {
+    filter: saturate(1.08) brightness(1.02);
+}
+.gallery-video-load:focus-visible {
+    outline: 3px solid #c64b79;
+    outline-offset: -4px;
+}
+.gallery-video-load-icon {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    padding-left: 3px;
+    border-radius: 50%;
+    color: #fff;
+    background: linear-gradient(145deg, #d96891, #a74b76);
+    box-shadow: 0 5px 15px rgba(140, 58, 99, .22);
+}
+.gallery-video-load-label {
+    font-size: .82rem;
+    font-weight: 700;
+    text-align: center;
+}
 .gallery-entry-body {
     padding: 16px;
 }
@@ -1561,7 +1602,6 @@ video.gallery-media {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-
 /* --- JARDÍN, BUSCADOR DE LA CASA Y EXPRESIONES --- */
 .site-audio-controls {
     display: flex;
