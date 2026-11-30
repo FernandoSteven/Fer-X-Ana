@@ -2,6 +2,7 @@
 
 // --- NAVEGACIÓN ENTRE PESTAÑAS ---
 function openTab(event, tabId) {
+    const previousTab = document.querySelector('.tab-btn.active')?.getAttribute('aria-controls');
     document.querySelectorAll('.tab-content').forEach(panel => {
         panel.style.display = 'none';
         panel.classList.remove('active');
@@ -17,6 +18,7 @@ function openTab(event, tabId) {
     if (panel) {
         panel.style.display = 'block';
         panel.classList.add('active');
+        if (previousTab !== tabId) document.dispatchEvent(new Event('shared-tab-change'));
     }
 }
 
@@ -152,6 +154,7 @@ const supabaseReady = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(supabaseUrl)
 const memoriesEndpoint = supabaseUrl + '/rest/v1/memories';
 const storageBucket = 'shared-memories';
 let sharedMemories = [];
+let memoriesLoaded = false;
 
 function supabaseErrorMessage(status, details) {
     if (details && /bucket not found|nosuchbucket/i.test(details)) {
@@ -268,15 +271,12 @@ function songPlayerInfo(value) {
     return { type: 'link', src: safeUrl, linkLabel: 'Abrir canción ♫' };
 }
 
-const useVercelMediaProxy = window.location.hostname.toLowerCase().endsWith('.vercel.app');
+const mediaOrigin = window.location.hostname.endsWith('.vercel.app') ? window.location.origin : 'https://fer-x-ana.vercel.app';
 
 function publicStorageUrl(bucket, path) {
     const encodedPath = String(path).split('/').map(encodeURIComponent).join('/');
-    if (useVercelMediaProxy) {
-        const mediaKind = bucket === storageBucket ? 'photos' : 'gallery';
-        return window.location.origin + '/media/' + mediaKind + '/' + encodedPath;
-    }
-    return supabaseUrl + '/storage/v1/object/public/' + bucket + '/' + encodedPath;
+    const mediaKind = bucket === storageBucket ? 'photos' : 'gallery';
+    return mediaOrigin + '/media/' + mediaKind + '/' + encodedPath;
 }
 
 function publicPhotoUrl(path) {
@@ -326,7 +326,7 @@ function compressPhoto(file) {
             URL.revokeObjectURL(objectUrl);
             const contextCanvas = document.createElement('canvas');
             let maxSide = 1200;
-            let quality = 0.82;
+            let quality = 0.78;
 
             try {
                 for (let attempt = 0; attempt < 9; attempt += 1) {
@@ -345,7 +345,7 @@ function compressPhoto(file) {
                             else fail(new Error('No se pudo comprimir la foto.'));
                         }, 'image/jpeg', quality);
                     });
-                    if (blob.size <= 900 * 1024) {
+                    if (blob.size <= 240 * 1024) {
                         resolve(blob);
                         return;
                     }
@@ -390,6 +390,43 @@ async function deleteSharedPhoto(path) {
     });
 }
 
+function keepUnchangedRows(previous, incoming) {
+    const byId = new Map(previous.map(row => [row.id, row]));
+    return incoming.map(row => {
+        const oldRow = byId.get(row.id);
+        return oldRow && JSON.stringify(oldRow) === JSON.stringify(row) ? oldRow : row;
+    });
+}
+
+// Mantener un reproductor en su nodo conserva la reproducción al llegar otra publicación.
+const mediaCardState = new WeakMap();
+function syncMediaCards(container, rows, editingId, makeCard) {
+    const ids = new Set(rows.map(row => row.id));
+    const existing = new Map();
+    for (const card of Array.from(container.children)) {
+        const state = mediaCardState.get(card);
+        if (state && ids.has(state.row.id)) existing.set(state.row.id, card);
+        else card.remove();
+    }
+    let cursor = container.firstElementChild;
+    for (const row of rows) {
+        let card = existing.get(row.id);
+        const state = card && mediaCardState.get(card);
+        const editing = row.id === editingId;
+        if (!state || state.row !== row || state.editing !== editing) {
+            const next = makeCard(row);
+            mediaCardState.set(next, { row, editing });
+            if (card) {
+                card.replaceWith(next);
+                if (cursor === card) cursor = next;
+            }
+            card = next;
+        }
+        if (card !== cursor) container.insertBefore(card, cursor);
+        cursor = card.nextElementSibling;
+    }
+}
+
 async function loadSharedMemories() {
     let rows;
     try {
@@ -402,7 +439,12 @@ async function loadSharedMemories() {
             '/rest/v1/memories?select=id,kind,title,content,song_url,image_path,created_at&order=created_at.desc&limit=200'
         );
     }
-    sharedMemories = Array.isArray(rows) ? rows.map(memory => Object.assign({ reactions: {} }, memory)) : [];
+    // El editor conserva los cambios sin enviar, incluso si una lectura ya estaba en curso.
+    if (editingMemoryId) return;
+    const incoming = Array.isArray(rows) ? rows.map(memory => Object.assign({ reactions: {} }, memory)) : [];
+    if (memoriesLoaded && JSON.stringify(incoming) === JSON.stringify(sharedMemories)) return;
+    memoriesLoaded = true;
+    sharedMemories = keepUnchangedRows(sharedMemories, incoming);
     renderMusic();
     renderDiary();
     renderDedications();
@@ -622,10 +664,9 @@ if (songPhotoInput && songPhotoPreview) {
 function renderMusic() {
     if (!musicList || !musicEmpty) return;
     const songs = sharedMemories.filter(memory => memory.kind === 'music');
-    musicList.replaceChildren();
     musicEmpty.hidden = songs.length > 0;
 
-    songs.forEach(song => {
+    syncMediaCards(musicList, songs, editingMemoryId, song => {
         const card = document.createElement('article');
         card.className = 'music-entry';
         const layout = document.createElement('div');
@@ -718,7 +759,7 @@ function renderMusic() {
         renderMemoryActions(song, details);
         layout.append(details);
         card.append(layout);
-        musicList.append(card);
+        return card;
     });
 }
 
@@ -994,13 +1035,6 @@ async function initializeSharedMemories() {
     }
 }
 
-initializeSharedMemories();
-if (supabaseReady) {
-    // Actualiza las pestañas que siguen abiertas para que reciban nuevas publicaciones.
-    setInterval(() => {
-        loadSharedMemories().catch(() => {});
-    }, 30000);
-}
 updateTimer();
 setInterval(updateTimer, 1000);
 setInterval(updateReunionTimer, 1000);
@@ -1014,6 +1048,7 @@ const galleryList = document.getElementById('gallery-list');
 const galleryEmpty = document.getElementById('gallery-empty');
 const galleryStatus = document.getElementById('gallery-status');
 let galleryItems = [];
+let galleryLoaded = false;
 let galleryPreviewUrl = '';
 let editingGalleryId = null;
 
@@ -1084,7 +1119,11 @@ async function loadGalleryItems() {
     const rows = await supabaseRequest(
         '/rest/v1/gallery_items?select=id,title,content,media_path,media_type,created_at&order=created_at.desc&limit=150'
     );
-    galleryItems = Array.isArray(rows) ? rows : [];
+    if (editingGalleryId) return;
+    const incoming = Array.isArray(rows) ? rows : [];
+    if (galleryLoaded && JSON.stringify(incoming) === JSON.stringify(galleryItems)) return;
+    galleryLoaded = true;
+    galleryItems = keepUnchangedRows(galleryItems, incoming);
     renderGallery();
 }
 
@@ -1114,6 +1153,12 @@ function renderGalleryMedia(item, className) {
             video.preload = 'metadata';
             video.playsInline = true;
             video.setAttribute('aria-label', 'Video: ' + (item.title || 'recuerdo'));
+            video.addEventListener('error', () => {
+                const notice = document.createElement('p');
+                notice.className = 'form-status';
+                notice.textContent = 'El video no está disponible ahora. Las descargas pueden pausarse para cuidar la cuota gratuita.';
+                video.replaceWith(notice);
+            }, { once: true });
             video.src = url;
             loadButton.replaceWith(video);
             video.play().catch(() => {});
@@ -1131,10 +1176,9 @@ function renderGalleryMedia(item, className) {
 
 function renderGallery() {
     if (!galleryList || !galleryEmpty) return;
-    galleryList.replaceChildren();
     galleryEmpty.hidden = galleryItems.length > 0;
 
-    galleryItems.forEach(item => {
+    syncMediaCards(galleryList, galleryItems, editingGalleryId, item => {
         const card = document.createElement('article');
         card.className = 'gallery-entry';
         const media = renderGalleryMedia(item, 'gallery-media');
@@ -1184,9 +1228,9 @@ function renderGallery() {
             body.append(actions);
         }
         card.append(body);
-        galleryList.append(card);
+        return card;
     });
-    if (virtualHouse && houseOpenRooms.has('ground:recuerdos')) renderVirtualHouse();
+    if (virtualHouse && houseOpenRooms.has('ground:recuerdos') && !housePanelHasFocus()) renderVirtualHouse();
 }
 
 function renderGalleryEditor(item, container) {
@@ -4610,7 +4654,7 @@ document.querySelectorAll('[data-store-filter]').forEach(button => {
     });
 });
 
-async function initializeVirtualFeatures() {
+function initializeVirtualFeatures() {
     syncSiteSoundButton();
     syncGardenMusicButton();
     document.querySelectorAll('.tab-btn').forEach(button => {
@@ -4626,7 +4670,6 @@ async function initializeVirtualFeatures() {
         renderStore();
         return;
     }
-    await Promise.all([loadGardenFlowers(), loadVirtualHouse(), loadSharedStore()]);
 }
 
 function setPetExpression(expression) {
@@ -4662,20 +4705,60 @@ function updatePetExpression(weight = sharedPet ? currentPetWeight(sharedPet, pe
 }
 
 
-initializeGallery();
-initializePet();
 initializeVirtualFeatures();
 setInterval(() => {
-    if (sharedPet) updatePetExpression();
+    if (!document.hidden && document.getElementById('tab8')?.classList.contains('active') && sharedPet) updatePetExpression();
 }, 15000);
 if (supabaseReady) {
-    setInterval(() => {
-        if (!editingGalleryId) loadGalleryItems().catch(() => {});
-        loadPetState().catch(() => {});
-        loadPetAnswerHistory();
-        loadGardenFlowers();
-        loadVirtualHouse();
-        loadSharedStore();
-    }, 30000);
-    setInterval(renderPet, 60000);
+    const refreshMemories = () => {
+        if (!editingMemoryId) return memoriesLoaded ? loadSharedMemories() : initializeSharedMemories();
+    };
+    const refreshGallery = () => {
+        if (!editingGalleryId) return galleryLoaded ? loadGalleryItems() : initializeGallery();
+    };
+    const refreshPet = () => petControlsEnabled
+        ? Promise.all([loadPetState(), loadPetAnswerHistory()])
+        : initializePet();
+
+    // La casa muestra los recuerdos, fotos, inventario y peso de la mascota.
+    // La tienda también necesita la casa para saber qué decoraciones están colocadas.
+    const readsByTab = {
+        tab3: [refreshMemories],
+        tab5: [refreshMemories],
+        tab6: [refreshMemories],
+        tab7: [refreshGallery],
+        tab8: [refreshPet, loadSharedStore],
+        tab9: [loadGardenFlowers],
+        tab10: [refreshMemories, refreshGallery, loadPetState, loadSharedStore, loadVirtualHouse],
+        tab11: [loadPetState, loadVirtualHouse, loadSharedStore]
+    };
+    const pending = new Map();
+    const lastReadAt = new Map();
+    function readOnce(load) {
+        if (Date.now() - (lastReadAt.get(load) || 0) < 12000) return pending.get(load);
+        if (!pending.has(load)) {
+            lastReadAt.set(load, Date.now());
+            const request = Promise.resolve().then(load).finally(() => pending.delete(load));
+            pending.set(load, request);
+        }
+        return pending.get(load);
+    }
+    async function refreshVisibleTab() {
+        if (document.hidden) return;
+        const tabId = document.querySelector('.tab-btn.active')?.getAttribute('aria-controls');
+        const reads = readsByTab[tabId];
+        if (!reads) return;
+        await Promise.allSettled(reads.map(readOnce));
+        if (document.hidden || !document.getElementById(tabId)?.classList.contains('active')) return;
+        if (tabId === 'tab10' && !housePanelHasFocus()) renderVirtualHouse();
+        if (tabId === 'tab11') renderStore();
+    }
+    document.addEventListener('shared-tab-change', refreshVisibleTab);
+    document.addEventListener('visibilitychange', refreshVisibleTab);
+    setInterval(refreshVisibleTab, 60000);
+    refreshVisibleTab();
+} else {
+    initializeSharedMemories();
+    initializeGallery();
+    initializePet();
 }
