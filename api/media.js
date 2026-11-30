@@ -34,8 +34,8 @@ export default async function media(request) {
         if (bytes === 0) return failure(429,'Descargas en pausa para cuidar la cuota gratuita.');
         if (!Number.isSafeInteger(bytes) || bytes < 1) return failure(503,'Presupuesto no disponible');
     }
-    const upstream = await fetch(url,{method:request.method,headers:range?{Range:range}:{},redirect:'error'});
-    if (!upstream.ok) return failure(upstream.status,'No se pudo cargar el archivo');
+    const upstream = await fetch(url,{method:request.method,headers:range?{Range:range}:{},redirect:'manual'});
+    if (!upstream.ok) return failure(upstream.status >= 400 ? upstream.status : 502,'No se pudo cargar el archivo');
     const headers = new Headers();
     for (const name of ['content-type','content-length','content-range','accept-ranges','etag','last-modified']) {
         if (upstream.headers.has(name)) headers.set(name,upstream.headers.get(name));
