@@ -874,7 +874,7 @@ function showDiaryStyle(style) {
 
 function rememberDiaryStyle(rows) {
     const value = rows?.[0]?.diary_style;
-    if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error();
+    if (!Number.isInteger(value) || !diaryStyles.querySelector('input[value="' + value + '"]')) throw new Error();
     savedDiaryStyle = value;
     showDiaryStyle(value);
     setStoredValue('ferxanaDiaryStyle', String(value));

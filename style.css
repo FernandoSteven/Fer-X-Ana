@@ -2241,3 +2241,31 @@ video.gallery-media {
 [data-paper="3"] .diary-bubble::before { left:auto; right:1rem; }
 [data-paper="4"] .diary-bubble { border-inline-start:4px double var(--edge); }
 [data-paper="5"] .diary-bubble { padding-top:1.15rem; }
+
+/* Six Seven: insignia deportiva, bandas diagonales y marcador de dos dígitos. */
+[data-paper="6"], #diary-list[data-paper="6"] {
+    --paper:#202039; --ink:#fff9ed; --edge:#776ba9; --stamp:"67";
+    --grain:repeating-linear-gradient(128deg, transparent 0 7px, #ffffff12 7px 10px) right / 2.8rem 100% no-repeat;
+    --shape:7px 23px 7px 17px;
+}
+[data-paper="6"] .diary-bubble { border-left:4px solid #d0ff72; box-shadow:3px 3px #a99bd1; padding-inline-end:3.3rem; }
+.style-chip i[data-paper="6"], [data-paper="6"] .diary-bubble::after { color:#d0ff72; font:italic 900 1.15rem/1.2 system-ui,sans-serif; letter-spacing:-.08em; text-shadow:1px 2px #804a9f; opacity:1; }
+
+/* El contorno de la cola se dibuja con dos triángulos sobre el borde del globo. */
+[data-paper="7"], #diary-list[data-paper="7"] {
+    --paper:#fffdf4; --ink:#211f22; --edge:#262128; --stamp:"";
+    --grain:linear-gradient(transparent,transparent); --shape:2.5rem 2.1rem 2.7rem 1.9rem / 1.7rem 2rem 1.65rem 2rem;
+}
+#diary-list[data-paper="7"] .diary-entry {
+    background:radial-gradient(circle,#6e584333 .8px,transparent 1px) 0 0 / 5px 5px,#f3eee4;
+    border:2px solid var(--edge); border-radius:3px; box-shadow:2px 3px var(--edge); padding:1rem;
+}
+[data-paper="7"] .diary-bubble {
+    border:2px solid var(--edge); padding:.85rem 1.45rem; margin-bottom:1.5rem; min-width:5.5rem;
+    font-family:"Trebuchet MS",system-ui,sans-serif; font-weight:600; line-height:1.55;
+}
+[data-paper="7"] .diary-bubble::before, [data-paper="7"] .diary-bubble::after {
+    content:""; position:absolute; left:1.4rem; right:auto; top:100%; bottom:auto;
+    width:19px; height:17px; background:var(--edge); clip-path:polygon(0 0,100% 0,0 100%); border:0; transform:skewX(-17deg); opacity:1;
+}
+[data-paper="7"] .diary-bubble::after { margin:-2px 0 0 2px; width:15px; height:14px; background:var(--paper); }
