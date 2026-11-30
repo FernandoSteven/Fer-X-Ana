@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Sacramento&display=swap" rel="stylesheet">
     
     <!-- Vinculación CSS -->
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -339,6 +339,18 @@
                     <p id="diary-status" class="form-status" role="status" aria-live="polite"></p>
                 </form>
                 <p class="helper-text privacy-note">Los registros se publican para todos. Cualquier visitante puede editar o borrar una publicación.</p>
+                <fieldset class="diary-styles" id="diary-styles" aria-describedby="diary-style-note">
+                    <legend>Burbujas de nuestro diario</legend>
+                    <p id="diary-style-note">Elijan un estilo para los dos.</p>
+                    <div class="diary-style-options">
+                        <label><input type="radio" name="diary-style" value="1" checked><span class="style-chip"><i data-paper="1" aria-hidden="true">♡</i>Carta de amor</span></label>
+                        <label><input type="radio" name="diary-style" value="2"><span class="style-chip"><i data-paper="2" aria-hidden="true">¡!</i>Viñeta pop</span></label>
+                        <label><input type="radio" name="diary-style" value="3"><span class="style-chip"><i data-paper="3" aria-hidden="true">✧</i>Medianoche</span></label>
+                        <label><input type="radio" name="diary-style" value="4"><span class="style-chip"><i data-paper="4" aria-hidden="true">❧</i>Herbario</span></label>
+                        <label><input type="radio" name="diary-style" value="5"><span class="style-chip"><i data-paper="5" aria-hidden="true">✉</i>Correo aéreo</span></label>
+                    </div>
+                    <small id="diary-style-status" role="status"></small>
+                </fieldset>
                 <div id="diary-empty" class="empty-state">Todavía no hay recuerdos guardados. Este espacio es suyo 🤍</div>
                 <div id="diary-list" class="diary-list" aria-live="polite"></div>
             </div>
@@ -624,6 +636,6 @@
     </div>
     <!-- Vinculación con el archivo JS -->
     <script src="config.js"></script>
-    <script src="script.js?v=25"></script>
+    <script src="script.js?v=26"></script>
 </body>
 </html>

@@ -849,6 +849,7 @@ function renderDiary() {
         heading.append(title, makeDateElement(entry.created_at));
 
         const body = document.createElement('p');
+        body.className = 'diary-bubble';
         body.textContent = entry.content || '';
         card.append(heading, body);
         renderDiaryReactions(entry, card);
@@ -856,6 +857,67 @@ function renderDiary() {
         diaryList.append(card);
     });
 }
+
+const diaryStyles = document.getElementById('diary-styles');
+const diaryStyleStatus = document.getElementById('diary-style-status');
+const diaryStyleUrl = '/rest/v1/virtual_house?id=eq.1&select=diary_style';
+let savedDiaryStyle = Number(getStoredValue('ferxanaDiaryStyle')) || 1;
+let diaryStyleVersion = 0;
+let savingDiaryStyle = false;
+
+function showDiaryStyle(style) {
+    const input = diaryStyles.querySelector('input[value="' + style + '"]');
+    if (!input) return;
+    input.checked = true;
+    diaryList.dataset.paper = String(style);
+}
+
+function rememberDiaryStyle(rows) {
+    const value = rows?.[0]?.diary_style;
+    if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error();
+    savedDiaryStyle = value;
+    showDiaryStyle(value);
+    setStoredValue('ferxanaDiaryStyle', String(value));
+}
+
+async function loadDiaryStyle() {
+    if (savingDiaryStyle) return;
+    const version = ++diaryStyleVersion;
+    try {
+        const rows = await supabaseRequest(diaryStyleUrl);
+        if (version !== diaryStyleVersion) return;
+        rememberDiaryStyle(rows);
+        setStatus(diaryStyleStatus, '');
+    } catch {
+        if (version === diaryStyleVersion) setStatus(diaryStyleStatus, 'No se pudo consultar el estilo compartido.');
+    }
+}
+
+showDiaryStyle(savedDiaryStyle);
+diaryStyles.addEventListener('change', async event => {
+    const next = Number(event.target.value);
+    if (savingDiaryStyle || next === savedDiaryStyle) return;
+    ++diaryStyleVersion;
+    savingDiaryStyle = true;
+    diaryStyles.disabled = true;
+    showDiaryStyle(next);
+    setStatus(diaryStyleStatus, 'Guardando…');
+    try {
+        const rows = await supabaseRequest(diaryStyleUrl, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+            body: JSON.stringify({ diary_style: next })
+        });
+        rememberDiaryStyle(rows);
+        setStatus(diaryStyleStatus, 'Estilo guardado para los dos.');
+    } catch {
+        showDiaryStyle(savedDiaryStyle);
+        setStatus(diaryStyleStatus, 'No se pudo confirmar el cambio. Vuelve a intentarlo.');
+    } finally {
+        savingDiaryStyle = false;
+        diaryStyles.disabled = false;
+    }
+});
 
 if (diaryForm) {
     diaryForm.addEventListener('submit', async event => {
@@ -4725,7 +4787,7 @@ if (supabaseReady) {
     const readsByTab = {
         tab3: [refreshMemories],
         tab5: [refreshMemories],
-        tab6: [refreshMemories],
+        tab6: [refreshMemories, loadDiaryStyle],
         tab7: [refreshGallery],
         tab8: [refreshPet, loadSharedStore],
         tab9: [loadGardenFlowers],
