@@ -1925,8 +1925,19 @@ const strokeButton = document.getElementById('pet-stroke');
 const petHappinessMeter = document.getElementById('pet-happiness');
 const petHappinessValue = document.getElementById('pet-happiness-value');
 let showingLoveUntil = 0;
-let pendingStrokes = 0;
-let savingStrokes = false;
+let strokeBusy = false;
+let strokeAvailableAt = 0;
+let lastKnownStroke = 0;
+let strokeTimer;
+const strokeLabel = document.getElementById('pet-stroke-label');
+
+function renderStrokeButton() {
+    clearTimeout(strokeTimer);
+    const seconds = Math.max(0, Math.ceil((strokeAvailableAt - Date.now()) / 1000));
+    strokeButton.disabled = !petControlsEnabled || !Number.isInteger(sharedPet?.happiness) || strokeBusy || seconds > 0;
+    strokeLabel.textContent = seconds ? 'Acariciarlo en ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : 'Acariciarlo';
+    if (seconds) strokeTimer = setTimeout(renderStrokeButton, 1000);
+}
 
 function renderHappiness() {
     const value = sharedPet?.happiness;
@@ -1936,34 +1947,38 @@ function renderHappiness() {
 }
 
 strokeButton.addEventListener('click', async () => {
-    if (!petControlsEnabled || !sharedPet) return;
-    showingLoveUntil = Date.now() + 5000;
-    setPetExpression('love');
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const heart = strokeButton.querySelector('span');
-        heart.getAnimations().forEach(animation => animation.cancel());
-        heart.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.65) rotate(-12deg)' }, { transform: 'scale(1)' }], 380);
-    }
-    setStatus(petStatus, (sharedPet.name || 'Nube') + ' se acurruca en tu mano ♡');
-    if (sharedPet.happiness >= 100) return;
-    pendingStrokes = Math.min(2, pendingStrokes + 1);
-    if (savingStrokes) return;
-    savingStrokes = true;
+    if (strokeButton.disabled || strokeBusy) return;
+    const audio = siteSoundEnabled ? getAudioContext() : null;
+    strokeBusy = true;
+    renderStrokeButton();
     try {
-        while (pendingStrokes > 0 && sharedPet.happiness < 100) {
-            pendingStrokes--;
-            const value = await supabaseRequest('/rest/v1/rpc/stroke_shared_pet', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
-            });
-            if (!Number.isInteger(value)) throw new Error('No se pudo confirmar la felicidad.');
-            sharedPet.happiness = Math.max(sharedPet.happiness, value);
-            renderHappiness();
+        const result = await supabaseRequest('/rest/v1/rpc/pet_stroke_status', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+        });
+        if (!Number.isInteger(result?.happiness) || !Number.isFinite(result.wait_seconds)) throw new Error();
+        lastKnownStroke = Date.parse(result.last_stroked_at);
+        strokeAvailableAt = Date.now() + result.wait_seconds * 1000;
+        sharedPet.happiness = Math.max(sharedPet.happiness, result.happiness);
+        renderHappiness();
+        updatePetExpression();
+        if (!result.accepted) {
+            setStatus(petStatus, 'Ya recibió una caricia. El botón indica cuánto falta para la siguiente.');
+            return;
         }
+        if (audio && siteSoundEnabled) playTinyChime([392, 494, 587], .21);
+        showingLoveUntil = Date.now() + 5000;
+        setPetExpression('love');
+        setTimeout(updatePetExpression, 5000);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const heart = strokeButton.querySelector('span');
+            heart.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.65) rotate(-12deg)' }, { transform: 'scale(1)' }], 380);
+        }
+        setStatus(petStatus, (sharedPet.name || 'Nube') + ' se acurruca en tu mano ♡');
     } catch {
-        setStatus(petStatus, 'No se pudo confirmar la felicidad. Vuelve a acariciarlo en un momento.');
+        setStatus(petStatus, 'No se pudo confirmar la caricia. Inténtalo de nuevo.');
     } finally {
-        pendingStrokes = 0;
-        savingStrokes = false;
+        strokeBusy = false;
+        renderStrokeButton();
     }
 });
 
@@ -1998,7 +2013,7 @@ function renderPet() {
     if (weightDisplay) weightDisplay.textContent = weight.toFixed(1) + ' kg';
     if (foodDisplay) foodDisplay.textContent = foodCount + (foodCount === 1 ? ' porción' : ' porciones');
     renderHappiness();
-    strokeButton.disabled = !petControlsEnabled || !Number.isInteger(sharedPet.happiness);
+    renderStrokeButton();
     updatePetSpeech(weight);
     updatePetExpression();
     if (!petSpeechTimer) schedulePetSpeechRefresh();
@@ -2021,15 +2036,12 @@ function renderPet() {
         } else if (foodCount > 0) {
             mood.textContent = '¡Tiene porciones! Puede comer todas las que quieran darle 🦴';
         } else if (fedToday) {
-            mood.textContent = 'Está feliz y descansando; cuando tengan porciones puede comer otra vez 🤍';
+            mood.textContent = 'Está descansando. Cuando tengan porciones puede comer otra vez 🤍';
         } else {
             mood.textContent = 'Está esperando que contesten juntitos ✨';
         }
     }
-    document.querySelectorAll('[data-pet-outfit]').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.petOutfit === outfit));
-    });
-    renderPetScenes();
+    renderPetChoices();
     renderPetAccessoryInventory();
 }
 
@@ -2037,7 +2049,7 @@ async function loadPetState() {
     let rows;
     try {
         rows = await supabaseRequest(
-            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene,accessory,happiness&id=eq.1&limit=1'
+            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene,accessory,happiness,last_stroked_at&id=eq.1&limit=1'
         );
     } catch (error) {
         const message = String(error.message || '').toLowerCase();
@@ -2049,6 +2061,11 @@ async function loadPetState() {
     const previousHappiness = sharedPet?.happiness || 0;
     sharedPet = Array.isArray(rows) ? rows[0] || null : null;
     if (Number.isInteger(sharedPet?.happiness)) sharedPet.happiness = Math.max(previousHappiness, sharedPet.happiness);
+    const stamp = Date.parse(sharedPet?.last_stroked_at);
+    if (stamp > lastKnownStroke) {
+        lastKnownStroke = stamp;
+        strokeAvailableAt = stamp + 120000;
+    }
     if (sharedPet && !sharedPet.accessory) sharedPet.accessory = 'none';
     renderPet();
     if (virtualHouse) checkHouseMilestones();
@@ -2189,59 +2206,54 @@ if (petNameForm) {
     });
 }
 
-document.querySelectorAll('[data-pet-outfit]').forEach(button => {
-    button.addEventListener('click', async () => {
-        if (!sharedPet || !supabaseReady) return;
-        document.querySelectorAll('[data-pet-outfit]').forEach(item => { item.disabled = true; });
-        try {
-            await savePetChanges({ outfit: button.dataset.petOutfit }, 'Su ropita quedó guardada para los dos 🎀');
-        } catch (error) {
-            setStatus(petStatus, error.message || 'No se pudo guardar la ropita.');
-        } finally {
-            document.querySelectorAll('[data-pet-outfit]').forEach(item => { item.disabled = false; });
-        }
-    });
-});
+const petPickers = [
+    { field: 'outfit', key: 'petOutfit', selector: '[data-pet-outfit]', container: document.querySelector('.pet-outfits'), fallback: 'none', message: 'Su ropita quedó guardada para los dos 🎀' },
+    { field: 'scene', key: 'petScene', selector: '[data-pet-scene]', container: document.querySelector('.pet-scenes'), fallback: 'garden', message: '¡Nuevo escenario guardado para los dos! ✨' }
+];
 
-const petScenes = document.querySelector('.pet-scenes');
-let changingPetScene = false;
-
-function renderPetScenes() {
-    for (const product of storeProducts) {
-        if (product.category !== 'scene') continue;
-        const scene = product.id.slice('scene:'.length);
-        const existing = petScenes.querySelector('[data-pet-scene="' + scene + '"]');
-        if (!storeOwns(product.id)) {
-            existing?.remove();
-        } else if (!existing) {
+function renderPetChoices() {
+    for (const picker of petPickers) {
+        const buttons = new Map(Array.from(picker.container.querySelectorAll(picker.selector), button => [button.dataset[picker.key], button]));
+        for (const product of storeProducts) {
+            if (product.category !== picker.field) continue;
+            const value = product.id.split(':')[1];
+            if (!storeOwns(product.id)) {
+                buttons.get(value)?.remove();
+                continue;
+            }
+            if (buttons.has(value)) continue;
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'pet-scene-btn';
-            button.dataset.petScene = scene;
+            button.className = 'pet-' + picker.field + '-btn';
+            button.dataset[picker.key] = value;
             button.textContent = product.title + ' ' + product.icon;
-            petScenes.append(button);
+            picker.container.append(button);
+        }
+        for (const button of picker.container.querySelectorAll(picker.selector)) {
+            button.disabled = !petControlsEnabled || !!picker.saving;
+            button.setAttribute('aria-pressed', String(button.dataset[picker.key] === (sharedPet?.[picker.field] || picker.fallback)));
         }
     }
-    petScenes.querySelectorAll('[data-pet-scene]').forEach(button => {
-        button.disabled = changingPetScene || !petControlsEnabled;
-        button.setAttribute('aria-pressed', String(button.dataset.petScene === (sharedPet?.scene || 'garden')));
-    });
 }
 
-petScenes.addEventListener('click', async event => {
-    const button = event.target.closest('[data-pet-scene]');
-    if (!button || !sharedPet || !petControlsEnabled || changingPetScene || sharedPet.scene === button.dataset.petScene) return;
-    changingPetScene = true;
-    renderPetScenes();
-    try {
-        await savePetChanges({ scene: button.dataset.petScene }, '¡Nuevo escenario guardado para los dos! ✨');
-    } catch (error) {
-        setStatus(petStatus, error.message || 'No se pudo guardar el escenario.');
-    } finally {
-        changingPetScene = false;
-        renderPetScenes();
-    }
-});
+for (const picker of petPickers) {
+    picker.container.addEventListener('click', async event => {
+        const button = event.target.closest(picker.selector);
+        if (!button || button.disabled || !sharedPet || !petControlsEnabled || picker.saving) return;
+        const value = button.dataset[picker.key];
+        if (sharedPet[picker.field] === value) return;
+        picker.saving = true;
+        renderPetChoices();
+        try {
+            await savePetChanges({ [picker.field]: value }, picker.message);
+        } catch (error) {
+            setStatus(petStatus, error.message || 'No se pudo guardar la selección.');
+        } finally {
+            picker.saving = false;
+            renderPetChoices();
+        }
+    });
+}
 
 async function handlePetAnswerSubmit(form, event) {
     event.preventDefault();
@@ -2420,7 +2432,7 @@ async function initializeGallery() {
 
 function setPetControlsEnabled(enabled) {
     petControlsEnabled = enabled;
-    strokeButton.disabled = !enabled || !Number.isInteger(sharedPet?.happiness);
+    renderStrokeButton();
     document.querySelectorAll('#pet-name-input, #pet-name-form button, [data-pet-outfit], [data-pet-scene]').forEach(control => {
         control.disabled = !enabled;
     });
@@ -2662,10 +2674,9 @@ function playHouseWoodTap() {
 }
 
 function playButtonActionSound(button) {
-    if (button.classList.contains('store-purchase-button')) {
+    if (button.classList.contains('store-purchase-button') || button.id === 'pet-stroke') {
         return;
-    } else if (button.id === 'pet-stroke') {
-        playTinyChime([392, 494, 587], .21);
+
     } else if (button.id === 'pet-feed') {
         playPetEatingSound();
     } else if (button.id === 'pet-exercise') {
@@ -3140,7 +3151,7 @@ if (gardenWaterButton) {
 // El catálogo conserva los índices originales y añade objetos ilustrados para toda la casa.
 const houseDecorTypes = ['Sofá', 'Sillón', 'Alfombra', 'Mesa', 'Lámpara', 'Planta', 'Estantería', 'Cuadro', 'Cortinas', 'Cojines', 'Jarrón', 'Reloj', 'Horno', 'Refrigerador', 'Estufa', 'Fregadero', 'Gabinetes', 'Microondas', 'Cama', 'Mesita de noche', 'Armario', 'Escritorio', 'Silla de comedor', 'Silla de escritorio', 'Lavadora', 'Espejo', 'Bañera', 'Lavabo', 'Ducha', 'Televisor', 'Chimenea', 'Candelabro', 'Computadora', 'Piano', 'Planta colgante'];
 const houseDecorGroups = ['Sala', 'Sala', 'Sala', 'Comedor', 'Sala', 'Jardín', 'Estudio', 'Sala', 'Sala', 'Sala', 'Sala', 'Sala', 'Cocina', 'Cocina', 'Cocina', 'Cocina', 'Cocina', 'Cocina', 'Dormitorio', 'Dormitorio', 'Dormitorio', 'Estudio', 'Comedor', 'Estudio', 'Baño', 'Baño', 'Baño', 'Baño', 'Baño', 'Entretenimiento', 'Sala', 'Sala', 'Estudio', 'Entretenimiento', 'Jardín'];
-const houseDecorCategories = ['Todo', 'Sala', 'Cocina', 'Comedor', 'Dormitorio', 'Estudio', 'Baño', 'Entretenimiento', 'Jardín'];
+const houseDecorCategories = ['Todo', 'De la tienda', 'Sala', 'Cocina', 'Comedor', 'Dormitorio', 'Estudio', 'Baño', 'Entretenimiento', 'Jardín'];
 const houseFeaturedTypeOrder = [0, 12, 18, 21, 22, 29, 5, 16, 26, 33, 24, 30, 13, 15, 20, 32, 25, 34];
 const houseSceneScales = [[1.34, 1.12], [1.06, 1.08], [1.34, .66], [1.2, .86], [.68, 1.16], [.74, 1.2], [1.08, 1.24], [.72, .74], [.88, 1.18], [.78, .78], [.62, .92], [.58, .76], [.78, 1.26], [.76, 1.34], [1.02, 1], [1.22, .88], [1.14, 1.02], [.78, .84], [1.45, 1.16], [.8, .9], [1.08, 1.28], [1.24, .9], [.84, 1.08], [.78, 1.08], [.8, 1.2], [.72, 1.24], [1.38, .82], [.96, .86], [.78, 1.2], [1.22, .88], [1.34, 1.08], [.84, 1.16], [.84, .92], [1.34, .96], [.78, 1.2]];
 const houseDecorStyles = ['romántico', 'campestre', 'japonés', 'minimalista', 'bohemio', 'vintage', 'moderno', 'costero', 'floral', 'nórdico', 'art déco', 'mágico', 'mediterráneo', 'industrial', 'palaciego', 'de ensueño'];
@@ -3838,31 +3849,39 @@ function createHouseDecorationArtwork(item, className) {
     return svg;
 }
 
+function houseStoreGroup(roomKey) {
+    if (roomKey === 'jardin') return 'Jardín';
+    if (roomKey === 'cocina') return 'Cocina';
+    return 'Sala';
+}
+
 function renderHouseSearchResults(floorKey, roomKey, resultBox, queryText, luxuryUnlocked, category = 'Todo') {
     const query = houseNormalize(queryText);
     const selected = houseRoomItems(floorKey, roomKey);
+    const roomGroup = houseStoreGroup(roomKey);
     let matches = houseDecorationCatalog.filter(item => {
-        if (item.specialId && !storeOwns('decor:' + item.specialId)) return false;
+        if (item.specialId && (item.group !== roomGroup || !storeOwns('decor:' + item.specialId))) return false;
+        if (category === 'De la tienda' && !item.specialId) return false;
         if (selected.includes(item.id)) return false;
-        return (!query || houseNormalize(item.label).includes(query)) && (category === 'Todo' || item.group === category);
+        return (!query || houseNormalize(item.label).includes(query)) && (category === 'Todo' || category === 'De la tienda' || item.group === category);
     });
-    if (query) {
+    if (query && category !== 'De la tienda') {
         matches = matches.slice(0, 18);
-    } else {
-        const specialTypes = houseDecorationCatalog.filter(item => item.specialId && storeOwns('decor:' + item.specialId) && (category === 'Todo' || item.group === category)).map(item => item.typeIndex);
+    } else if (category !== 'De la tienda') {
+        const specialTypes = matches.filter(item => item.specialId).map(item => item.typeIndex);
         const typeOrder = category === 'Todo'
-            ? houseFeaturedTypeOrder.concat(specialTypes)
-            : houseDecorTypes.map((_, index) => index).filter(index => houseDecorGroups[index] === category).concat(specialTypes);
+            ? specialTypes.concat(houseFeaturedTypeOrder)
+            : specialTypes.concat(houseDecorTypes.map((_, index) => index).filter(index => houseDecorGroups[index] === category));
         matches = typeOrder.map(typeIndex => {
             const favorite = matches.find(item => item.typeIndex === typeIndex && item.styleIndex === 6 && item.colorIndex === ((typeIndex * 3) % 16) && item.materialIndex === 0);
             return favorite || matches.find(item => item.typeIndex === typeIndex && item.materialIndex < 3) || matches.find(item => item.typeIndex === typeIndex);
-        }).filter(Boolean).slice(0, category === 'Todo' ? 12 : 12);
+        }).filter(Boolean).slice(0, 12);
     }
     resultBox.replaceChildren();
     if (!matches.length) {
         const empty = document.createElement('p');
         empty.className = 'house-search-empty';
-        empty.textContent = 'No encontramos decoraciones con ese nombre.';
+        empty.textContent = category === 'De la tienda' && !query ? 'Aquí aparecerán las compras disponibles para colocar en esta habitación.' : 'No encontramos decoraciones con ese nombre.';
         resultBox.append(empty);
         return;
     }
@@ -4380,10 +4399,8 @@ async function addHouseDecoration(floorKey, roomKey, decorationId) {
     if (!Array.isArray(decorations[floorKey][roomKey])) decorations[floorKey][roomKey] = [];
     if (!decorations[floorKey][roomKey].includes(decorationId)) decorations[floorKey][roomKey].push(decorationId);
     if (decorationId.startsWith('special:')) {
-        const room = houseFloorRooms.find(floor => floor.key === floorKey)?.rooms.find(([key]) => key === roomKey);
-        const group = room && (roomKey === 'jardin' ? 'Jardín' : roomKey === 'cocina' ? 'Cocina' : 'Sala');
         const item = storeProducts.find(product => product.category === 'decor' && 'special:' + product.decorId === decorationId);
-        if (!item || !storeOwns(item.id) || (item.group !== group && !(item.group === 'Jardín' && roomKey === 'jardin'))) {
+        if (!item || !storeOwns(item.id) || item.group !== houseStoreGroup(roomKey)) {
             setStatus(houseStatus, 'Primero desbloqueen esta decoración en la tienda.');
             return;
         }
@@ -4681,7 +4698,7 @@ function renderStore() {
         }
     }
     renderPetAccessoryInventory();
-    renderPetScenes();
+    renderPetChoices();
 }
 
 async function loadSharedStore() {
@@ -4828,7 +4845,8 @@ function setPetExpression(expression) {
     }
 }
 
-let moodSlot = -1;
+let moodSlot = '';
+const moodBands = [['sad', 'crying'], ['sleepy', 'curious'], ['happy', 'curious'], ['love', 'excited', 'happy']];
 let restingMood = 'happy';
 function updatePetExpression() {
     if (!sharedPet) return;
@@ -4840,10 +4858,11 @@ function updatePetExpression() {
         setPetExpression(currentPetAction === 'eating' ? 'happy' : 'excited');
         return;
     }
-    const slot = Math.floor(Date.now() / 15000);
+    const band = Math.min(3, Math.floor((sharedPet.happiness || 0) / 25));
+    const slot = band + '/' + Math.floor(Date.now() / 15000);
     if (slot !== moodSlot) {
         moodSlot = slot;
-        const moods = ['happy', 'love', 'curious', 'sleepy', 'excited', 'sad', 'crying'];
+        const moods = moodBands[band];
         restingMood = moods[Math.floor(Math.random() * moods.length)];
     }
     setPetExpression(restingMood);
