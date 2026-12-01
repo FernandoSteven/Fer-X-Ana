@@ -1921,6 +1921,52 @@ function startPetActionAnimation(action) {
     }, 5000);
 }
 
+const strokeButton = document.getElementById('pet-stroke');
+const petHappinessMeter = document.getElementById('pet-happiness');
+const petHappinessValue = document.getElementById('pet-happiness-value');
+let showingLoveUntil = 0;
+let pendingStrokes = 0;
+let savingStrokes = false;
+
+function renderHappiness() {
+    const value = sharedPet?.happiness;
+    if (!Number.isInteger(value)) return;
+    petHappinessMeter.value = value;
+    petHappinessValue.textContent = value + ' %';
+}
+
+strokeButton.addEventListener('click', async () => {
+    if (!petControlsEnabled || !sharedPet) return;
+    showingLoveUntil = Date.now() + 5000;
+    setPetExpression('love');
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const heart = strokeButton.querySelector('span');
+        heart.getAnimations().forEach(animation => animation.cancel());
+        heart.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.65) rotate(-12deg)' }, { transform: 'scale(1)' }], 380);
+    }
+    setStatus(petStatus, (sharedPet.name || 'Nube') + ' se acurruca en tu mano ♡');
+    if (sharedPet.happiness >= 100) return;
+    pendingStrokes = Math.min(2, pendingStrokes + 1);
+    if (savingStrokes) return;
+    savingStrokes = true;
+    try {
+        while (pendingStrokes > 0 && sharedPet.happiness < 100) {
+            pendingStrokes--;
+            const value = await supabaseRequest('/rest/v1/rpc/stroke_shared_pet', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+            });
+            if (!Number.isInteger(value)) throw new Error('No se pudo confirmar la felicidad.');
+            sharedPet.happiness = Math.max(sharedPet.happiness, value);
+            renderHappiness();
+        }
+    } catch {
+        setStatus(petStatus, 'No se pudo confirmar la felicidad. Vuelve a acariciarlo en un momento.');
+    } finally {
+        pendingStrokes = 0;
+        savingStrokes = false;
+    }
+});
+
 function renderPet() {
     if (!sharedPet) return;
     const today = petDayKey();
@@ -1951,8 +1997,10 @@ function renderPet() {
     if (nameInput && document.activeElement !== nameInput) nameInput.value = name;
     if (weightDisplay) weightDisplay.textContent = weight.toFixed(1) + ' kg';
     if (foodDisplay) foodDisplay.textContent = foodCount + (foodCount === 1 ? ' porción' : ' porciones');
+    renderHappiness();
+    strokeButton.disabled = !petControlsEnabled || !Number.isInteger(sharedPet.happiness);
     updatePetSpeech(weight);
-    updatePetExpression(weight);
+    updatePetExpression();
     if (!petSpeechTimer) schedulePetSpeechRefresh();
     renderDailyPetQuestionsIfChanged();
     if (petFeedButton) {
@@ -1981,9 +2029,7 @@ function renderPet() {
     document.querySelectorAll('[data-pet-outfit]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.petOutfit === outfit));
     });
-    document.querySelectorAll('[data-pet-scene]').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.petScene === scene));
-    });
+    renderPetScenes();
     renderPetAccessoryInventory();
 }
 
@@ -1991,7 +2037,7 @@ async function loadPetState() {
     let rows;
     try {
         rows = await supabaseRequest(
-            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene,accessory&id=eq.1&limit=1'
+            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene,accessory,happiness&id=eq.1&limit=1'
         );
     } catch (error) {
         const message = String(error.message || '').toLowerCase();
@@ -2000,7 +2046,9 @@ async function loadPetState() {
             '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene&id=eq.1&limit=1'
         );
     }
+    const previousHappiness = sharedPet?.happiness || 0;
     sharedPet = Array.isArray(rows) ? rows[0] || null : null;
+    if (Number.isInteger(sharedPet?.happiness)) sharedPet.happiness = Math.max(previousHappiness, sharedPet.happiness);
     if (sharedPet && !sharedPet.accessory) sharedPet.accessory = 'none';
     renderPet();
     if (virtualHouse) checkHouseMilestones();
@@ -2155,18 +2203,44 @@ document.querySelectorAll('[data-pet-outfit]').forEach(button => {
     });
 });
 
-document.querySelectorAll('[data-pet-scene]').forEach(button => {
-    button.addEventListener('click', async () => {
-        if (!sharedPet || !supabaseReady) return;
-        document.querySelectorAll('[data-pet-scene]').forEach(item => { item.disabled = true; });
-        try {
-            await savePetChanges({ scene: button.dataset.petScene }, '¡Nuevo escenario guardado para los dos! ✨');
-        } catch (error) {
-            setStatus(petStatus, error.message || 'No se pudo guardar el escenario.');
-        } finally {
-            document.querySelectorAll('[data-pet-scene]').forEach(item => { item.disabled = false; });
+const petScenes = document.querySelector('.pet-scenes');
+let changingPetScene = false;
+
+function renderPetScenes() {
+    for (const product of storeProducts) {
+        if (product.category !== 'scene') continue;
+        const scene = product.id.slice('scene:'.length);
+        const existing = petScenes.querySelector('[data-pet-scene="' + scene + '"]');
+        if (!storeOwns(product.id)) {
+            existing?.remove();
+        } else if (!existing) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'pet-scene-btn';
+            button.dataset.petScene = scene;
+            button.textContent = product.title + ' ' + product.icon;
+            petScenes.append(button);
         }
+    }
+    petScenes.querySelectorAll('[data-pet-scene]').forEach(button => {
+        button.disabled = changingPetScene || !petControlsEnabled;
+        button.setAttribute('aria-pressed', String(button.dataset.petScene === (sharedPet?.scene || 'garden')));
     });
+}
+
+petScenes.addEventListener('click', async event => {
+    const button = event.target.closest('[data-pet-scene]');
+    if (!button || !sharedPet || !petControlsEnabled || changingPetScene || sharedPet.scene === button.dataset.petScene) return;
+    changingPetScene = true;
+    renderPetScenes();
+    try {
+        await savePetChanges({ scene: button.dataset.petScene }, '¡Nuevo escenario guardado para los dos! ✨');
+    } catch (error) {
+        setStatus(petStatus, error.message || 'No se pudo guardar el escenario.');
+    } finally {
+        changingPetScene = false;
+        renderPetScenes();
+    }
 });
 
 async function handlePetAnswerSubmit(form, event) {
@@ -2223,6 +2297,7 @@ async function handlePetAnswerSubmit(form, event) {
         if (responseIndex === petResponsesPerQuestion) sharedPet.food_count = foodCount + 1;
         sharedPet.last_answered_on = today;
         sharedPet.last_answer = answer;
+        if (sharedPet.happiness < 100) await loadPetState().catch(() => {});
         renderPet();
         setStatus(petQuestionStatus, responseIndex === petResponsesPerQuestion
             ? '¡Pregunta completada! Ganaron una porción para su cachorrito. Cada una de las cinco preguntas da una 🦴'
@@ -2345,6 +2420,7 @@ async function initializeGallery() {
 
 function setPetControlsEnabled(enabled) {
     petControlsEnabled = enabled;
+    strokeButton.disabled = !enabled || !Number.isInteger(sharedPet?.happiness);
     document.querySelectorAll('#pet-name-input, #pet-name-form button, [data-pet-outfit], [data-pet-scene]').forEach(control => {
         control.disabled = !enabled;
     });
@@ -2588,6 +2664,8 @@ function playHouseWoodTap() {
 function playButtonActionSound(button) {
     if (button.classList.contains('store-purchase-button')) {
         return;
+    } else if (button.id === 'pet-stroke') {
+        playTinyChime([392, 494, 587], .21);
     } else if (button.id === 'pet-feed') {
         playPetEatingSound();
     } else if (button.id === 'pet-exercise') {
@@ -4603,6 +4681,7 @@ function renderStore() {
         }
     }
     renderPetAccessoryInventory();
+    renderPetScenes();
 }
 
 async function loadSharedStore() {
@@ -4743,27 +4822,31 @@ function setPetExpression(expression) {
     if (petExpressionBubble) {
         const face = { happy: '😊', love: '🥰', curious: '🤔', sleepy: '😴', sad: '🥺', crying: '😭', excited: '🤩', chubby: '😳', thin: '🥺' };
         petExpressionBubble.textContent = face[safeExpression];
-        petExpressionBubble.setAttribute('aria-label', 'Expresión: ' + safeExpression);
+        const names = { happy: 'Feliz', love: 'Cariñoso', curious: 'Curioso', sleepy: 'Soñoliento', sad: 'Triste', crying: 'Lloroso', excited: 'Entusiasmado', chubby: 'Sorprendido', thin: 'Hambriento' };
+        petExpressionBubble.title = names[safeExpression];
+        petExpressionBubble.setAttribute('aria-label', names[safeExpression]);
     }
 }
 
-function updatePetExpression(weight = sharedPet ? currentPetWeight(sharedPet, petDayKey()) : 4) {
+let moodSlot = -1;
+let restingMood = 'happy';
+function updatePetExpression() {
     if (!sharedPet) return;
-    const hungryDays = daysBetweenPetDates(sharedPet.last_fed_on, petDayKey());
-    if (weight > 20) {
-        setPetExpression('chubby');
+    if (Date.now() < showingLoveUntil) {
+        setPetExpression('love');
         return;
     }
-    if (weight < 3) {
-        setPetExpression('thin');
+    if (currentPetAction) {
+        setPetExpression(currentPetAction === 'eating' ? 'happy' : 'excited');
         return;
     }
-    if (hungryDays >= 2) {
-        setPetExpression(Math.random() < .35 ? 'crying' : 'sad');
-        return;
+    const slot = Math.floor(Date.now() / 15000);
+    if (slot !== moodSlot) {
+        moodSlot = slot;
+        const moods = ['happy', 'love', 'curious', 'sleepy', 'excited', 'sad', 'crying'];
+        restingMood = moods[Math.floor(Math.random() * moods.length)];
     }
-    const choices = ['happy', 'love', 'curious', 'sleepy', 'excited'];
-    setPetExpression(choices[Math.floor(Math.random() * choices.length)]);
+    setPetExpression(restingMood);
 }
 
 

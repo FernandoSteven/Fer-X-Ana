@@ -2269,3 +2269,10 @@ video.gallery-media {
     width:19px; height:17px; background:var(--edge); clip-path:polygon(0 0,100% 0,0 100%); border:0; transform:skewX(-17deg); opacity:1;
 }
 [data-paper="7"] .diary-bubble::after { margin:-2px 0 0 2px; width:15px; height:14px; background:var(--paper); }
+
+.pet-happiness { display:grid; grid-template-columns:1fr auto; gap:.4rem .75rem; margin:.85rem auto; max-width:26rem; text-align:start; color:#71344d; font-size:.9rem; font-weight:600; }
+.pet-happiness progress { grid-column:1/-1; appearance:none; width:100%; height:.85rem; border:1px solid #ddafc1; border-radius:1rem; background:#fae8ee; overflow:hidden; }
+.pet-happiness progress::-webkit-progress-bar { background:#fae8ee; }
+.pet-happiness progress::-webkit-progress-value { border-radius:1rem; background:linear-gradient(90deg,#ce6688,#f5a9ad); }
+.pet-happiness progress::-moz-progress-bar { border-radius:1rem; background:linear-gradient(90deg,#ce6688,#f5a9ad); }
+#pet-stroke span { display:inline-block; }

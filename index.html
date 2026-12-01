@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Sacramento&display=swap" rel="stylesheet">
     
     <!-- Vinculación CSS -->
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -450,7 +450,12 @@
                         <h3 id="pet-name-display" class="pet-name">Nube</h3>
                         <p id="pet-mood" class="pet-mood">Está feliz de estar con ustedes 🤍</p>
                         <div class="pet-stats"><div class="pet-stat"><span>⚖️ Peso</span><strong id="pet-weight">4.0 kg</strong></div><div class="pet-stat"><span>🍖 Comida</span><strong id="pet-food">0 porciones</strong></div></div>
+                        <div class="pet-happiness">
+                            <label for="pet-happiness">Felicidad del animal</label><span id="pet-happiness-value">…</span>
+                            <progress id="pet-happiness" max="100"></progress>
+                        </div>
                         <div class="pet-actions" aria-label="Cuidados diarios">
+                            <button id="pet-stroke" class="action-btn" type="button" disabled>Acariciarlo <span aria-hidden="true">♡</span></button>
                             <button id="pet-feed" class="action-btn pet-feed-btn" type="button" disabled>Dar de comer 🦴</button>
                             <button id="pet-exercise" class="action-btn pet-exercise-btn" type="button" disabled>Ejercicio 🐾</button>
                         </div>
@@ -638,6 +643,6 @@
     </div>
     <!-- Vinculación con el archivo JS -->
     <script src="config.js"></script>
-    <script src="script.js?v=27"></script>
+    <script src="script.js?v=28"></script>
 </body>
 </html>
