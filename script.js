@@ -71,34 +71,63 @@ function updateTimer() {
 // --- CUENTA REGRESIVA PARA EL REENCUENTRO ---
 const reunionDateInput = document.getElementById('reunion-date');
 const reunionDateStorageKey = 'anitaFernandoReunionDate';
-const reunionClock = new Date();
-
-function formatLocalDate(year, month, day) {
-    return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+const reunionForm = document.getElementById('reunion-form');
+const reunionStatus = document.getElementById('reunion-status');
+const reunionEndpoint = '/rest/v1/virtual_house?id=eq.1&select=reunion_at';
+const cachedReunion = getStoredValue(reunionDateStorageKey);
+let reunionTarget = cachedReunion ? new Date(cachedReunion.length === 10 ? cachedReunion + 'T00:00' : cachedReunion) : null;
+if (reunionTarget && !Number.isFinite(reunionTarget.getTime())) reunionTarget = null;
+let editingReunion = false;
+let reunionRevision = 0;
+function showReunionDate() {
+    if (!reunionTarget || editingReunion) return;
+    const local = new Date(reunionTarget.getTime() - reunionTarget.getTimezoneOffset() * 60000);
+    reunionDateInput.value = local.toISOString().split('.')[0].slice(0, -3);
 }
-
-function decemberRange() {
-    const now = new Date();
-    const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
-    return {
-        min: formatLocalDate(year, 12, 1),
-        max: formatLocalDate(year, 12, 31)
-    };
+async function loadReunionDate() {
+    const revision = reunionRevision;
+    const rows = await supabaseRequest(reunionEndpoint);
+    if (revision !== reunionRevision || editingReunion || !rows?.[0]?.reunion_at) return;
+    reunionTarget = new Date(rows[0].reunion_at);
+    setStoredValue(reunionDateStorageKey, reunionTarget.toISOString());
+    showReunionDate();
+    updateReunionTimer();
 }
-
-function getDefaultReunionDate() {
-    return decemberRange().min;
-}
-
+reunionDateInput.addEventListener('input', () => { editingReunion = true; });
+reunionForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const next = new Date(reunionDateInput.value);
+    if (!Number.isFinite(next.getTime())) return;
+    const iso = next.toISOString();
+    ++reunionRevision;
+    editingReunion = true;
+    const button = reunionForm.querySelector('button');
+    button.disabled = true;
+    reunionDateInput.disabled = true;
+    try {
+        if (supabaseReady) {
+            const rows = await supabaseRequest(reunionEndpoint, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+                body: JSON.stringify({ reunion_at: iso })
+            });
+            if (!rows?.[0]?.reunion_at) throw new Error();
+        }
+        reunionTarget = next;
+        setStoredValue(reunionDateStorageKey, iso);
+        editingReunion = false;
+        reunionStatus.textContent = supabaseReady ? 'Fecha guardada para los dos 🤍' : 'Fecha guardada en este dispositivo.';
+        updateReunionTimer();
+    } catch {
+        reunionStatus.textContent = 'No se pudo guardar la fecha. Vuelve a intentarlo.';
+    } finally {
+        ++reunionRevision;
+        button.disabled = false;
+        reunionDateInput.disabled = false;
+    }
+});
 function updateReunionTimer() {
-    if (!reunionDateInput) return;
-    const [year, month, day] = reunionDateInput.value.split('-').map(Number);
-    if (!year || month !== 12 || !day) return;
-
-    // Mantiene fija la hora local de apertura para que el contador avance cada segundo.
-    const target = new Date(year, month - 1, day, reunionClock.getHours(), reunionClock.getMinutes(), reunionClock.getSeconds());
     const now = new Date();
-    let difference = Math.max(0, target.getTime() - now.getTime());
+    let difference = reunionTarget ? Math.max(0, reunionTarget - now) : 0;
     const days = Math.floor(difference / 86400000);
     difference %= 86400000;
     const hours = Math.floor(difference / 3600000);
@@ -119,31 +148,14 @@ function updateReunionTimer() {
 
     const message = document.getElementById('reunion-message');
     if (message) {
-        message.textContent = target.getTime() <= now.getTime()
+        message.textContent = !reunionTarget ? 'Elijan la fecha de su reencuentro 🤍' : reunionTarget <= now
             ? '¡Llegó el día de volver a vernos! 🤍'
             : 'Ya falta un poquito menos 🤍';
     }
 }
 
-if (reunionDateInput) {
-    const { min, max } = decemberRange();
-    reunionDateInput.min = min;
-    reunionDateInput.max = max;
-    const savedDate = getStoredValue(reunionDateStorageKey);
-    reunionDateInput.value = savedDate && savedDate >= min && savedDate <= max
-        ? savedDate
-        : getDefaultReunionDate();
-
-    reunionDateInput.addEventListener('change', () => {
-        if (reunionDateInput.value < min || reunionDateInput.value > max) {
-            reunionDateInput.value = getDefaultReunionDate();
-        }
-        setStoredValue(reunionDateStorageKey, reunionDateInput.value);
-        updateReunionTimer();
-    });
-    setStoredValue(reunionDateStorageKey, reunionDateInput.value);
-    updateReunionTimer();
-}
+showReunionDate();
+updateReunionTimer();
 
 // --- CONEXIÓN CON SUPABASE ---
 const appConfig = window.APP_CONFIG || {};
@@ -1939,8 +1951,23 @@ function renderStrokeButton() {
     if (seconds) strokeTimer = setTimeout(renderStrokeButton, 1000);
 }
 
+function currentPetHappiness() {
+    const base = sharedPet?.happiness;
+    const anchor = Date.parse(sharedPet?.happiness_as_of);
+    if (!Number.isInteger(base) || !Number.isFinite(anchor)) return base;
+    const lost = Math.max(0, Math.floor((Date.now() - anchor) / 7200000));
+    return Math.max(0, base - lost);
+}
+
+function mergePetHappiness(previous, next) {
+    if (Date.parse(previous?.happiness_as_of) > Date.parse(next.happiness_as_of)) {
+        next.happiness = previous.happiness;
+        next.happiness_as_of = previous.happiness_as_of;
+    }
+}
+
 function renderHappiness() {
-    const value = sharedPet?.happiness;
+    const value = currentPetHappiness();
     if (!Number.isInteger(value)) return;
     petHappinessMeter.value = value;
     petHappinessValue.textContent = value + ' %';
@@ -1958,7 +1985,9 @@ strokeButton.addEventListener('click', async () => {
         if (!Number.isInteger(result?.happiness) || !Number.isFinite(result.wait_seconds)) throw new Error();
         lastKnownStroke = Date.parse(result.last_stroked_at);
         strokeAvailableAt = Date.now() + result.wait_seconds * 1000;
-        sharedPet.happiness = Math.max(sharedPet.happiness, result.happiness);
+        mergePetHappiness(sharedPet, result);
+        sharedPet.happiness = result.happiness;
+        sharedPet.happiness_as_of = result.happiness_as_of;
         renderHappiness();
         updatePetExpression();
         if (!result.accepted) {
@@ -2049,7 +2078,7 @@ async function loadPetState() {
     let rows;
     try {
         rows = await supabaseRequest(
-            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene,accessory,happiness,last_stroked_at&id=eq.1&limit=1'
+            '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene,accessory,happiness,happiness_as_of,last_stroked_at&id=eq.1&limit=1'
         );
     } catch (error) {
         const message = String(error.message || '').toLowerCase();
@@ -2058,9 +2087,9 @@ async function loadPetState() {
             '/rest/v1/shared_pet?select=id,name,weight_kg,food_count,last_fed_on,last_exercised_on,weight_updated_on,last_answered_on,last_answer,outfit,scene&id=eq.1&limit=1'
         );
     }
-    const previousHappiness = sharedPet?.happiness || 0;
+    const previousPet = sharedPet;
     sharedPet = Array.isArray(rows) ? rows[0] || null : null;
-    if (Number.isInteger(sharedPet?.happiness)) sharedPet.happiness = Math.max(previousHappiness, sharedPet.happiness);
+    if (sharedPet) mergePetHappiness(previousPet, sharedPet);
     const stamp = Date.parse(sharedPet?.last_stroked_at);
     if (stamp > lastKnownStroke) {
         lastKnownStroke = stamp;
@@ -2309,7 +2338,7 @@ async function handlePetAnswerSubmit(form, event) {
         if (responseIndex === petResponsesPerQuestion) sharedPet.food_count = foodCount + 1;
         sharedPet.last_answered_on = today;
         sharedPet.last_answer = answer;
-        if (sharedPet.happiness < 100) await loadPetState().catch(() => {});
+        await loadPetState().catch(() => {});
         renderPet();
         setStatus(petQuestionStatus, responseIndex === petResponsesPerQuestion
             ? '¡Pregunta completada! Ganaron una porción para su cachorrito. Cada una de las cinco preguntas da una 🦴'
@@ -4858,7 +4887,7 @@ function updatePetExpression() {
         setPetExpression(currentPetAction === 'eating' ? 'happy' : 'excited');
         return;
     }
-    const band = Math.min(3, Math.floor((sharedPet.happiness || 0) / 25));
+    const band = Math.min(3, Math.floor((currentPetHappiness() || 0) / 25));
     const slot = band + '/' + Math.floor(Date.now() / 15000);
     if (slot !== moodSlot) {
         moodSlot = slot;
@@ -4871,7 +4900,10 @@ function updatePetExpression() {
 
 initializeVirtualFeatures();
 setInterval(() => {
-    if (!document.hidden && document.getElementById('tab8')?.classList.contains('active') && sharedPet) updatePetExpression();
+    if (!document.hidden && document.getElementById('tab8')?.classList.contains('active') && sharedPet) {
+        renderHappiness();
+        updatePetExpression();
+    }
 }, 15000);
 if (supabaseReady) {
     const refreshMemories = () => {
@@ -4888,6 +4920,7 @@ if (supabaseReady) {
     // La tienda también necesita la casa para saber qué decoraciones están colocadas.
     const readsByTab = {
         tab3: [refreshMemories],
+        tab4: [loadReunionDate],
         tab5: [refreshMemories],
         tab6: [refreshMemories, loadDiaryStyle],
         tab7: [refreshGallery],

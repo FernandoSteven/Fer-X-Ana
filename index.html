@@ -272,11 +272,14 @@
             <div class="card reunion-card">
                 <span class="section-kicker">Cada día un poquito más cerca</span>
                 <h2>La cuenta regresiva para vernos 💞</h2>
-                <p>Elige el día de diciembre en que se volverán a encontrar. Contamos hasta esa fecha usando la hora actual como referencia.</p>
-                <label class="field-label" for="reunion-date">Nuestro día especial</label>
-                <input id="reunion-date" class="date-input" type="date" value="2026-12-01" aria-describedby="reunion-note">
-                <p id="reunion-note" class="helper-text">La fecha inicial es el 1 de diciembre; puedes cambiarla por el día exacto.</p>
-                <div class="timer-container reunion-timer" aria-live="polite">
+                <form id="reunion-form">
+                    <label class="field-label" for="reunion-date">Nuestro día y hora de reencuentro</label>
+                    <input id="reunion-date" class="date-input" type="datetime-local" required aria-describedby="reunion-note">
+                    <button class="action-btn" type="submit">Guardar fecha 💞</button>
+                    <p id="reunion-note" class="helper-text">Elijan cualquier fecha. La hora se muestra según su dispositivo.</p>
+                    <p id="reunion-status" role="status"></p>
+                </form>
+                <div class="timer-container reunion-timer" role="timer">
                     <div class="timer-box">
                         <div id="reunion-days" class="timer-number">0</div>
                         <div class="timer-label">Días</div>
@@ -452,7 +455,7 @@
                         <div class="pet-stats"><div class="pet-stat"><span>⚖️ Peso</span><strong id="pet-weight">4.0 kg</strong></div><div class="pet-stat"><span>🍖 Comida</span><strong id="pet-food">0 porciones</strong></div></div>
                         <div class="pet-happiness">
                             <label for="pet-happiness">Felicidad del animal</label><span id="pet-happiness-value">…</span>
-                            <progress id="pet-happiness" max="100"></progress>
+                            <progress title="Pierde 1 punto cada 2 horas desde el último cuidado que da felicidad" id="pet-happiness" max="100"></progress>
                         </div>
                         <div class="pet-actions" aria-label="Cuidados diarios">
                             <button id="pet-stroke" class="action-btn" type="button" title="Una caricia da hasta 30 puntos cada dos minutos" disabled><b id="pet-stroke-label">Acariciarlo</b> <span aria-hidden="true">♡</span></button>
@@ -643,6 +646,6 @@
     </div>
     <!-- Vinculación con el archivo JS -->
     <script src="config.js"></script>
-    <script src="script.js?v=29"></script>
+    <script src="script.js?v=30"></script>
 </body>
 </html>
