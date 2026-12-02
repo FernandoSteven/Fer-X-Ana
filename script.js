@@ -1955,7 +1955,7 @@ function currentPetHappiness() {
     const base = sharedPet?.happiness;
     const anchor = Date.parse(sharedPet?.happiness_as_of);
     if (!Number.isInteger(base) || !Number.isFinite(anchor)) return base;
-    const lost = Math.max(0, Math.floor((Date.now() - anchor) / 7200000));
+    const lost = 10 * Math.max(0, Math.floor((Date.now() - anchor) / 3600000));
     return Math.max(0, base - lost);
 }
 
