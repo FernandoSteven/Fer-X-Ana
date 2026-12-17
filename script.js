@@ -1975,7 +1975,7 @@ function renderHappiness() {
 
 strokeButton.addEventListener('click', async () => {
     if (strokeButton.disabled || strokeBusy) return;
-    const audio = siteSoundEnabled ? getAudioContext() : null;
+    const audio = siteSoundEnabled && !window.navidad2026?.active() ? getAudioContext() : null;
     strokeBusy = true;
     renderStrokeButton();
     try {
@@ -2011,16 +2011,25 @@ strokeButton.addEventListener('click', async () => {
     }
 });
 
+function setPetScene(figure, scene) {
+    figure.dataset.scene = scene;
+    const landscape = figure.querySelector('.pet-snow-landscape');
+    if (scene !== 'snow-village') {
+        landscape?.remove();
+    } else if (!landscape) {
+        figure.insertAdjacentHTML('beforeend', `<svg class="pet-snow-landscape" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
+            <use href="navidad.svg#snow-village" width="280" height="280"/>
+        </svg>`);
+    }
+}
+
 function renderPet() {
     if (!sharedPet) return;
     const today = petDayKey();
     const name = String(sharedPet.name || 'Nube');
-    const outfits = ['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou', 'moon-pajamas', 'royal-cape', 'adventurer', 'cloud-hoodie', 'strawberry-picnic', 'astronaut', 'moon-wizard', 'barista', 'detective'];
-    const outfit = outfits.includes(sharedPet.outfit) ? sharedPet.outfit : 'none';
-    const accessories = ['none', 'heart-glasses', 'flower-crown', 'star-scarf', 'heart-chain', 'xo-chain', 'six-seven-collar', 'moon-pendant', 'strawberry-bandana', 'pearl-collar'];
-    const accessory = accessories.includes(sharedPet.accessory) ? sharedPet.accessory : 'none';
-    const scenes = ['garden', 'beach', 'forest', 'sunset', 'clouds', 'cafe', 'flower-field', 'aurora', 'cherry-blossom', 'underwater', 'starry-night', 'rainy-window'];
-    const scene = scenes.includes(sharedPet.scene) ? sharedPet.scene : 'garden';
+    const outfit = petOutfits.has(sharedPet.outfit) ? sharedPet.outfit : 'none';
+    const accessory = petAccessories.has(sharedPet.accessory) ? sharedPet.accessory : 'none';
+    const scene = petScenes.has(sharedPet.scene) ? sharedPet.scene : 'garden';
     const figure = document.getElementById('pet-figure');
     const nameDisplay = document.getElementById('pet-name-display');
     const nameInput = document.getElementById('pet-name-input');
@@ -2034,7 +2043,7 @@ function renderPet() {
 
     if (figure) {
         figure.dataset.outfit = outfit;
-        figure.dataset.scene = scene;
+        setPetScene(figure, scene);
         figure.dataset.accessory = accessory;
     }
     if (nameDisplay) nameDisplay.textContent = name;
@@ -2703,6 +2712,10 @@ function playHouseWoodTap() {
 }
 
 function playButtonActionSound(button) {
+    if (window.navidad2026?.active()) {
+        if (button.id !== 'site-sound-toggle') window.navidad2026.playButton(getAudioContext());
+        return;
+    }
     if (button.classList.contains('store-purchase-button') || button.id === 'pet-stroke') {
         return;
 
@@ -2731,9 +2744,11 @@ function syncSiteSoundButton() {
     const button = document.getElementById('site-sound-toggle');
     if (!button) return;
     button.setAttribute('aria-pressed', String(siteSoundEnabled));
-    button.textContent = siteSoundEnabled ? 'Sonidos ASMR: activados 🔊' : 'Sonidos ASMR: apagados 🔇';
+    const label = window.navidad2026?.active() ? 'Sonidos navideños' : 'Sonidos ASMR';
+    button.textContent = label + (siteSoundEnabled ? ': activados 🔊' : ': apagados 🔇');
 }
 
+document.addEventListener('fin-navidad', syncSiteSoundButton);
 const siteSoundToggle = document.getElementById('site-sound-toggle');
 if (siteSoundToggle) {
     syncSiteSoundButton();
@@ -2741,6 +2756,8 @@ if (siteSoundToggle) {
         siteSoundEnabled = !siteSoundEnabled;
         setStoredValue('ferxanaSoundsEnabled', String(siteSoundEnabled));
         syncSiteSoundButton();
+        if (!siteSoundEnabled) window.navidad2026?.silence();
+        else if (window.navidad2026?.active()) window.navidad2026.playButton(getAudioContext());
     });
 }
 
@@ -3199,6 +3216,17 @@ const houseDecorationCatalog = [];
 let sharedStore = null;
 let storeFilter = 'all';
 const storeProducts = [
+    { id: 'outfit:santa-claus', category: 'outfit', title: 'Traje de Santa Claus', icon: '🎅', description: 'Abrigo de terciopelo rojo con ribetes de nieve y hebilla dorada.', price: 14, preview: true },
+    { id: 'accessory:santa-hat', category: 'accessory', title: 'Gorro de Santa Claus', icon: '🎄', description: 'Gorrito de punta caída con pompón de algodón y un ramito de acebo.', price: 8, preview: true },
+    { id: 'scene:snow-village', category: 'scene', title: 'Aldea de nieve', icon: '❄️', description: 'Una noche de Navidad entre pinos iluminados, copos de nieve y una cabaña encendida.', price: 16, preview: true },
+    { id: 'outfit:mathematician', category: 'outfit', title: 'Matemático', icon: '📐', description: 'Chaleco de rombos, corbatín y una pizarrita con su fórmula favorita.', price: 18, preview: true },
+    { id: 'outfit:manga-rage', category: 'outfit', title: 'Enojado de manga', icon: '💢', description: 'Chaqueta de rayos, cejas fruncidas y la chispa roja del enfado.', price: 20, preview: true },
+    { id: 'accessory:reindeer-antlers', category: 'accessory', title: 'Astas de canela', icon: '🦌', description: 'Una diadema de reno con acebo y bayas rojas.', price: 12, preview: true },
+    { id: 'accessory:starlight-headphones', category: 'accessory', title: 'Audífonos de galaxia', icon: '🎧', description: 'Auriculares índigo con estrellas doradas y almohadillas de lavanda.', price: 15, preview: true },
+    { id: 'accessory:love-letter', category: 'accessory', title: 'Cartita de amor', icon: '💌', description: 'Un pequeño sobre con sello de corazón que lleva al cuello.', price: 8, preview: true },
+    { id: 'accessory:butterfly-clip', category: 'accessory', title: 'Mariposa de cristal', icon: '🦋', description: 'Un broche de alas turquesa y violeta para su orejita.', price: 9, preview: true },
+    { id: 'accessory:pilot-goggles', category: 'accessory', title: 'Gafas de aviador', icon: '🛩️', description: 'Gafas de cobre y cristal celeste para surcar las nubes.', price: 13, preview: true },
+    { id: 'accessory:cherry-bells', category: 'accessory', title: 'Cerecitas sonoras', icon: '🍒', description: 'Un par de cerezas de rubí con hojas de menta en su collar.', price: 7, preview: true },
     { id: 'outfit:moon-pajamas', category: 'outfit', title: 'Pijama de luna', icon: '🌙', description: 'Un pijamita azul noche lleno de estrellitas.', price: 12 },
     { id: 'outfit:royal-cape', category: 'outfit', title: 'Capita real', icon: '👑', description: 'Una capa de terciopelo con broche de corazón.', price: 16 },
     { id: 'outfit:adventurer', category: 'outfit', title: 'Explorador del bosque', icon: '🌲', description: 'Un chaleco verde para las aventuras de Nube.', price: 14 },
@@ -3228,6 +3256,15 @@ const storeProducts = [
     { id: 'decor:heart-piano', category: 'decor', title: 'Piano de corazones', icon: '🎹', description: 'Un piano especial para llenar la sala de música.', price: 20, decorId: 'heart-piano', group: 'Sala', colorHex: '#cf6689' },
     { id: 'decor:wishing-well', category: 'decor', title: 'Pozo de los deseos', icon: '✨', description: 'Cada moneda trae un deseo bonito a su jardín.', price: 16, decorId: 'wishing-well', group: 'Jardín', colorHex: '#73a8a0' }
 ];
+const petOutfits = new Set(['none', 'collar', 'sweater', 'bow', 'pajamas', 'bee', 'raincoat', 'crown', 'six-seven', 'scholar', 'maid', 'bandana', 'cat-ears', 'tuxedo', 'eggplant', 'pou']);
+const petAccessories = new Set(['none']);
+const petScenes = new Set(['garden', 'beach', 'forest', 'sunset', 'clouds', 'cafe', 'flower-field']);
+for (const product of storeProducts) {
+    const value = product.id.split(':')[1];
+    if (product.category === 'outfit') petOutfits.add(value);
+    if (product.category === 'accessory') petAccessories.add(value);
+    if (product.category === 'scene') petScenes.add(value);
+}
 const storeCategoryNames = { outfit: 'Traje', accessory: 'Accesorio', scene: 'Escenario', food: 'Comida', decor: 'Decoración especial' };
 houseDecorTypes.forEach((type, typeIndex) => {
     houseDecorStyles.forEach((style, styleIndex) => {
@@ -4632,6 +4669,36 @@ function storeProductIsPlaced(product) {
     return houseFloorRooms.some(floor => floor.rooms.some(([roomKey]) => houseRoomItems(floor.key, roomKey).includes('special:' + product.decorId)));
 }
 
+// Se reutilizan las miniaturas al filtrar la tienda y al actualizar el monedero.
+const storePetPreviews = new Map();
+
+function storeProductIcon(product) {
+    if (storePetPreviews.has(product.id)) return storePetPreviews.get(product.id);
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    if (!product.preview) {
+        icon.className = 'store-product-icon';
+        icon.textContent = product.icon;
+        return icon;
+    }
+
+    icon.className = 'pet-figure store-product-preview';
+    const value = product.id.split(':')[1];
+    const source = document.querySelector('#pet-figure > svg:not(.pet-snow-landscape)');
+    const drawing = source.cloneNode(false);
+    const layerClass = (product.category === 'outfit' ? 'clothing-' : 'accessory-') + value;
+    for (const layer of source.children) {
+        if (!layer.matches('.pet-clothing, .pet-accessory, .pet-face-tears') || layer.classList.contains(layerClass)) {
+            drawing.append(layer.cloneNode(true));
+        }
+    }
+    icon.append(drawing);
+    if (product.category === 'scene') setPetScene(icon, value);
+    else icon.dataset[product.category] = value;
+    storePetPreviews.set(product.id, icon);
+    return icon;
+}
+
 function renderStore() {
     if (!storeProductsContainer) return;
     if (storeCoinsDisplay) storeCoinsDisplay.textContent = sharedStore ? String(Math.max(0, Number(sharedStore.coins) || 0)) + ' 🪙' : '—';
@@ -4642,11 +4709,8 @@ function renderStore() {
         const card = document.createElement('article');
         card.className = 'store-product-card store-product-' + product.category + (owned ? ' is-owned' : '') + (product.free ? ' is-free' : '');
         const top = document.createElement('div');
-        top.className = 'store-product-top';
-        const icon = document.createElement('span');
-        icon.className = 'store-product-icon';
-        icon.textContent = product.icon;
-        icon.setAttribute('aria-hidden', 'true');
+        top.className = product.preview ? 'store-product-top store-preview-top' : 'store-product-top';
+        const icon = storeProductIcon(product);
         const price = document.createElement('span');
         price.className = 'store-price';
         price.textContent = product.free ? 'Gratis ♡' : product.price + ' 🪙';
@@ -4754,7 +4818,7 @@ async function purchaseStoreItem(product) {
         setStatus(storeStatus, 'Todavía les faltan ' + (product.price - Number(sharedStore.coins)) + ' moneditas para este tesoro. 🌷');
         return;
     }
-    const purchaseAudio = siteSoundEnabled ? getAudioContext() : null;
+    const purchaseAudio = siteSoundEnabled && !window.navidad2026?.active() ? getAudioContext() : null;
     storeBusy = true;
     renderStore();
     setStatus(storeStatus, 'Preparando su tesoro…');
@@ -4780,7 +4844,7 @@ async function purchaseStoreItem(product) {
             setStatus(storeStatus, '¡Decoración especial desbloqueada! Ya pueden colocarla en la casa. ✨');
         }
     } catch (error) {
-        setStatus(storeStatus, (error.message || 'No se completó la compra.') + ' Verifiquen que ejecutaron supabase/add-shared-store.sql y supabase/add-pet-store-expansion.sql.');
+        setStatus(storeStatus, error.message || 'No se completó la compra. Vuelvan a intentarlo.');
     } finally {
         storeBusy = false;
         renderStore();

@@ -1045,6 +1045,33 @@ video.gallery-media {
     background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(194, 226, 244, .48) 23px 25px), radial-gradient(circle at 80% 16%, #ffe7a9 0 10px, transparent 12px), linear-gradient(180deg, #607d9b 0 65%, #9c755e 65% 100%);
 }
 
+.pet-figure[data-scene="snow-village"] { isolation: isolate; }
+.pet-figure > svg.pet-snow-landscape {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    background: #266079;
+    pointer-events: none;
+    animation: none;
+}
+.pet-figure[data-scene="snow-village"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 13% 24%, white 1.1px, transparent 1.8px),
+        radial-gradient(circle at 81% 56%, #fff9 1.5px, transparent 2.4px),
+        radial-gradient(circle at 48% 85%, #fffe .9px, transparent 1.7px);
+    background-size: 54px 68px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    #pet-figure[data-scene="snow-village"]::before { animation: pet-snowfall 5s linear infinite; }
+}
+@keyframes pet-snowfall { to { background-position: 0 68px; } }
 .pet-clothing {
     display: none;
 }
@@ -1071,6 +1098,9 @@ video.gallery-media {
 .pet-figure[data-outfit="astronaut"] .clothing-astronaut,
 .pet-figure[data-outfit="moon-wizard"] .clothing-moon-wizard,
 .pet-figure[data-outfit="barista"] .clothing-barista,
+.pet-figure[data-outfit="mathematician"] .clothing-mathematician,
+.pet-figure[data-outfit="manga-rage"] .clothing-manga-rage,
+.pet-figure[data-outfit="santa-claus"] .clothing-santa-claus,
 .pet-figure[data-outfit="detective"] .clothing-detective {
     display: inline;
 }
@@ -1083,6 +1113,13 @@ video.gallery-media {
 .pet-figure[data-accessory="six-seven-collar"] .accessory-six-seven-collar,
 .pet-figure[data-accessory="moon-pendant"] .accessory-moon-pendant,
 .pet-figure[data-accessory="strawberry-bandana"] .accessory-strawberry-bandana,
+.pet-figure[data-accessory="reindeer-antlers"] .accessory-reindeer-antlers,
+.pet-figure[data-accessory="santa-hat"] .accessory-santa-hat,
+.pet-figure[data-accessory="starlight-headphones"] .accessory-starlight-headphones,
+.pet-figure[data-accessory="love-letter"] .accessory-love-letter,
+.pet-figure[data-accessory="butterfly-clip"] .accessory-butterfly-clip,
+.pet-figure[data-accessory="pilot-goggles"] .accessory-pilot-goggles,
+.pet-figure[data-accessory="cherry-bells"] .accessory-cherry-bells,
 .pet-figure[data-accessory="pearl-collar"] .accessory-pearl-collar { display: inline; }
 .pet-heart {
     position: absolute;
@@ -1134,6 +1171,7 @@ video.gallery-media {
 }
 .pet-speech-bubble {
     position: relative;
+    box-sizing: border-box;
     width: min(100%, 280px);
     margin: 15px auto 14px;
     border: 1px solid #f0d7e3;
@@ -2102,6 +2140,8 @@ video.gallery-media {
 }
 @keyframes pet-expression-pop { from { opacity: .3; transform: scale(.65) rotate(-10deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
 .pet-mouth-sad, .pet-face-tears { display: none; }
+.pet-figure[data-outfit="manga-rage"] svg .pet-mouth-smile,
+.pet-figure[data-outfit="manga-rage"] svg .pet-mouth-sad { display: none; }
 .pet-figure[data-expression="sad"] .pet-mouth-smile,
 .pet-figure[data-expression="crying"] .pet-mouth-smile,
 .pet-figure[data-expression="thin"] .pet-mouth-smile,
@@ -2191,6 +2231,35 @@ video.gallery-media {
 .store-product-action { position: relative; z-index: 1; width: 100%; border: 1px solid #e2adc2; border-radius: 13px; background: linear-gradient(135deg, #fff, #fff4f8); color: #a04f76; padding: 9px 11px; font: inherit; font-size: .76rem; font-weight: 750; cursor: pointer; transition: transform .16s ease, background .16s ease; }
 .store-product-action:not(:disabled):hover { transform: translateY(-1px); background: #fff; }
 .store-product-action:disabled { border-color: #eadfe5; background: rgba(255,255,255,.7); color: #a8949f; cursor: default; }
+.store-product-top.store-preview-top {
+    position: relative;
+    justify-content: center;
+    padding-top: 12px;
+    border-radius: 15px;
+    background: radial-gradient(ellipse at 50% 96%, #fffaf2 0 44%, transparent 45%),
+        linear-gradient(155deg, #eee9ff, #ffeff4 75%);
+    box-shadow: inset 0 0 0 1px #ffffffbd;
+}
+.store-product-accessory .store-preview-top {
+    background: radial-gradient(ellipse at 50% 96%, #fffcf2 0 44%, transparent 45%),
+        linear-gradient(155deg, #dbf2f2, #fff0e4 75%);
+}
+.store-preview-top .pet-figure.store-product-preview {
+    width: min(100%, 144px);
+    margin: 0;
+    background: transparent;
+    animation: none;
+}
+.store-preview-top .store-price {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 3px 7px;
+}
+@media (max-width: 560px) {
+    .store-product-top.store-preview-top { padding-top: 22px; }
+    .store-preview-top .pet-figure.store-product-preview { width: min(100%, 124px); }
+}
 .store-inventory-section { margin-top: 26px; border: 1px solid #efdfeb; border-radius: 21px; background: linear-gradient(145deg, rgba(255,250,253,.85), rgba(255,255,255,.78)); padding: 15px; }
 .store-inventory-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
 .store-inventory-heading h3 { margin: 0; color: #87536d; font-size: 1rem; }

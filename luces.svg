@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="452" height="94" viewBox="0 0 452 94">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#fff5b6" stop-opacity=".97"/>
+      <stop offset=".28" stop-color="#ffc96c" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ffcc79" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glass" cx=".3" cy=".2" r=".85">
+      <stop stop-color="#ff9580"/><stop offset=".44" stop-color="#dc3540"/><stop offset=".9" stop-color="#931d36"/><stop offset="1" stop-color="#da4845"/>
+    </radialGradient>
+    <linearGradient id="brass">
+      <stop stop-color="#b77039"/><stop offset=".48" stop-color="#ffe697"/><stop offset="1" stop-color="#c7823c"/>
+    </linearGradient>
+    <g id="bulb">
+      <circle cy="11" r="24" fill="url(#halo)"/>
+      <path d="M0 0V6" stroke="#081f26" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cy="12" rx="4.1" ry="6.1" fill="#fff8ab"/>
+      <ellipse cy="12" rx="2.6" ry="4.3" fill="#fffcec"/>
+    </g>
+    <g id="ball">
+      <path d="M0-14V19" stroke="#d29950" stroke-width="1.4"/>
+      <rect x="-4.5" y="17" width="9" height="7" rx="1" fill="url(#brass)"/>
+      <circle cy="36" r="15" fill="url(#glass)"/>
+      <path d="M-14 33Q0 39 14 33M-14 39Q0 45 14 39" fill="none" stroke="#ffdf85" stroke-width="1.7"/>
+      <ellipse cx="-7" cy="28" rx="3" ry="1.7" transform="rotate(-35 -7 28)" fill="#fffbd2" opacity=".85"/>
+    </g>
+    <g id="needle">
+      <path d="M-37 1H10 M-33 1-23 7M-30 0-15-6M-24 1-11 10M-18 1-6-8M-14 1-2 8M-11 1 2-6M-6 1 7 6M-2 0 8-3" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M-2 3Q108 65 226 3Q344 65 454 3" stroke="#082e2a" fill="none" stroke-width="4"/>
+  <path d="M-2 0Q108 62 226 0Q344 62 454 0" stroke="#7ca77f" fill="none" opacity=".6"/>
+  <g color="#1c5242">
+    <use xlink:href="#needle" transform="translate(31 12) rotate(32)"/><use xlink:href="#needle" transform="translate(58 22) rotate(16)"/>
+    <use xlink:href="#needle" transform="translate(195 12) scale(-1 1) rotate(30)"/><use xlink:href="#needle" transform="translate(167 23) scale(-1 1) rotate(15)"/>
+    <use xlink:href="#needle" transform="translate(257 12) rotate(32)"/><use xlink:href="#needle" transform="translate(285 22) rotate(16)"/>
+    <use xlink:href="#needle" transform="translate(421 12) scale(-1 1) rotate(30)"/><use xlink:href="#needle" transform="translate(393 22) scale(-1 1) rotate(15)"/>
+  </g>
+  <g color="#4e8560">
+    <use xlink:href="#needle" transform="translate(26 19) rotate(45)"/><use xlink:href="#needle" transform="translate(208 12) scale(-1 1) rotate(46)"/>
+    <use xlink:href="#needle" transform="translate(244 15) rotate(46)"/><use xlink:href="#needle" transform="translate(425 19) scale(-1 1) rotate(45)"/>
+  </g>
+  <use xlink:href="#bulb" transform="translate(25 15) rotate(-20)"/>
+  <use xlink:href="#bulb" transform="translate(68 29) rotate(12)"/>
+  <use xlink:href="#ball" transform="translate(112 33)"/>
+  <use xlink:href="#bulb" transform="translate(157 29) rotate(-9)"/>
+  <use xlink:href="#bulb" transform="translate(200 15) rotate(22)"/>
+  <use xlink:href="#bulb" transform="translate(250 15) rotate(-14)"/>
+  <use xlink:href="#bulb" transform="translate(292 29) rotate(12)"/>
+  <use xlink:href="#bulb" transform="translate(382 29) rotate(10)"/>
+  <use xlink:href="#bulb" transform="translate(428 15) rotate(24)"/>
+  <path d="M339 33V56" stroke="#ffdf94" stroke-width="1.4"/>
+  <circle cx="339" cy="67" r="27" fill="url(#halo)"/>
+  <path d="M339 51 344 62 356 63 347 71 349 82 339 76 329 82 331 71 322 63 334 62Z" fill="#ffd674" stroke="#fff1b4" stroke-linejoin="round" stroke-width="2"/>
+  <path d="M339 51V67L322 63 334 62ZM339 67 349 82 347 71 356 63Z" fill="#fff9cd"/>
+</svg>

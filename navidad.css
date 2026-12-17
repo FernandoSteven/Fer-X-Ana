@@ -1,0 +1,360 @@
+/* Esta hoja sólo se carga durante la Navidad de 2026. */
+:root {
+    --pine: #1d5346;
+    --berry: #a6273e;
+    --gold: #e4bf78;
+    --cream: #fffaf0;
+    --primary-color: var(--berry);
+    --secondary-color: #d66c69;
+    --text-color: #384c47;
+}
+
+body {
+    padding: 0 22px 64px;
+    background: radial-gradient(ellipse at 50% 6%, #235851 0%, transparent 52%),
+        linear-gradient(175deg, #0a2832 8%, #17494b 47%, #508483 75%, #c3dee0);
+    background-attachment: fixed;
+}
+body::before, body::after { content: none; }
+.winter-night, .winter-night * {
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+}
+.winter-night {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background-image:
+        radial-gradient(ellipse 2px 7px at 12% 26%, #ffe6a3 3%, transparent 98%),
+        radial-gradient(ellipse 7px 2px at 12% 26%, #ffe6a3 3%, transparent 98%),
+        radial-gradient(ellipse 1.5px 5px at 86% 9%, #fff8d1 3%, transparent 98%),
+        radial-gradient(ellipse 5px 1.5px at 86% 9%, #fff8d1 3%, transparent 98%),
+        radial-gradient(1px 1px at 36% 63%, #fffde0 50%, transparent),
+        radial-gradient(1.5px 1.5px at 73% 87%, #fff8df 50%, transparent);
+    background-size: 379px 321px;
+}
+.winter-forest {
+    display: flex;
+    width: 100%;
+    height: min(38vh, 28vw);
+    bottom: -1px;
+}
+.winter-forest .hills { position: static; width: 50%; height: 100%; }
+.winter-tree, .winter-cottage {
+    bottom: 2.5%;
+    filter: drop-shadow(0 7px 6px #113c4115);
+}
+.winter-photo-tree, .winter-photo-cottage { display: none; pointer-events: none; }
+.winter-tree {
+    left: 0;
+    width: min(28vw, 46vh, max(205px, 50vw - 432px));
+    height: auto;
+    aspect-ratio: 4 / 5;
+}
+.winter-cottage {
+    right: 0;
+    width: min(32vw, 54vh, max(214px, 50vw - 437px));
+    height: auto;
+    aspect-ratio: 12 / 11;
+}
+.winter-snow, .winter-snow::after {
+    position: absolute;
+    content: "";
+    inset: -280px -62px 0;
+    background:
+        radial-gradient(circle at 6% 16%, #fff 0 1.4px, transparent 2px),
+        radial-gradient(circle at 34% 31%, #fffe 0 1px, transparent 2px),
+        radial-gradient(circle at 20% 67%, #fffb 0 2px, transparent 2.8px),
+        radial-gradient(circle at 54% 47%, #fffa 0 1.6px, transparent 2.2px),
+        radial-gradient(circle at 68% 86%, #fff 0 .8px, transparent 1.5px),
+        radial-gradient(circle at 81% 10%, #fffa 0 1.6px, transparent 3px),
+        radial-gradient(circle at 92% 52%, #fff 0 .6px, transparent 1px);
+    background-size: 257px 260px;
+    animation: snow-drift 24s linear infinite;
+}
+.winter-snow::after {
+    opacity: .52;
+    background-size: 164px 130px;
+    animation-duration: 35s;
+    animation-direction: reverse;
+}
+@keyframes snow-drift {
+    0% { transform: translate(0, 0); }
+    50% { transform: translate(21px, 130px); }
+    100% { transform: translate(0, 260px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .winter-snow, .winter-snow::after { animation: none; }
+}
+
+/* La guirnalda se desplaza junto con el encabezado, lejos de los controles. */
+body > header {
+    margin: 0 0 22px;
+    box-sizing: border-box;
+    width: 100%;
+    padding-top: clamp(76px, 6vw, 96px);
+}
+header::before {
+    content: "";
+    position: absolute;
+    inset: -3px -22px auto;
+    height: 95px;
+    pointer-events: none;
+    background: url(luces.svg) repeat-x center top / clamp(332px, 28vw, 452px) auto;
+}
+header h1 {
+    color: #fff6dd;
+    text-shadow: 0 3px 0 #0d3837, 0 0 26px #ffdf8938;
+    font-size: clamp(3.8rem, 5.3vw, 5rem);
+    line-height: 1.15;
+    margin: 8px 0 0;
+}
+header .subtitle { display: none; }
+.winter-greeting {
+    display: block;
+    margin: 5px 0 12px;
+    color: #ffebbe;
+    font-weight: 400;
+    font-size: clamp(.95rem, 1.3vw, 1.08rem);
+}
+.sound-toggle-btn, .sound-toggle-btn:hover {
+    border-color: #fee2a54f;
+    background: #0e3536bb;
+    color: #fff4d5;
+    box-shadow: none;
+}
+.sound-toggle-btn:hover { background: #25594d; }
+.tab-menu {
+    box-sizing: border-box;
+    width: min(100%, 1016px);
+    padding: 13px;
+    border: 1px solid #ffdf9a63;
+    background: #103b39d6;
+    box-shadow: 0 8px 28px #061f272b, inset 0 0 20px #fff4cd07;
+    gap: 9px;
+    margin-bottom: 28px;
+}
+.tab-btn {
+    padding: 10px 17px;
+    font-size: .88rem;
+    background: #fff9eefd;
+    color: #1c5146;
+    border-color: #f4ddae;
+    box-shadow: 0 3px 0 #0a272951;
+}
+.tab-btn:hover, .tab-btn.active {
+    background: linear-gradient(145deg, #c33d4b, #992139);
+    border-color: #f1cd88;
+    box-shadow: 0 4px 12px #081f255c;
+    color: white;
+}
+.tab-btn:focus-visible, .sound-toggle-btn:focus-visible { outline: 3px solid #ffe49d; outline-offset: 2px; }
+
+.tab-content > .card {
+    position: relative;
+    border-radius: 23px;
+    padding: 35px 35px 33px;
+    border: 2px solid #fff6de;
+    background: linear-gradient(145deg, #fffdf5, #fff8ee);
+    box-shadow: inset 0 0 0 6px var(--cream), inset 0 0 0 7px #e7cf9e,
+                0 15px 42px #09282d38;
+}
+.winter-holly {
+    position: absolute;
+    pointer-events: none;
+    width: 103px;
+    height: 63px;
+    right: 11px;
+    top: 6px;
+    transform: rotate(12deg);
+}
+.card > h2 {
+    margin-right: 76px;
+    color: var(--berry);
+}
+.section-kicker, .pet-name, .pet-care > h3, .field-label, .music-entry h3,
+.store-product-card h3, .store-wallet small, .store-wallet strong, .store-inventory-heading h3,
+.garden-count, .pet-stat strong, .pet-accessory-closet h3 { color: var(--pine); }
+.action-btn, .store-filter-btn.is-active, .store-filter-btn[aria-pressed="true"],
+.pet-outfit-btn[aria-pressed="true"], .pet-scene-btn[aria-pressed="true"] {
+    color: white;
+    background: linear-gradient(135deg, #287157, #105142);
+    box-shadow: 0 4px 12px #15564124;
+    border-color: var(--pine);
+}
+.entry-form input, .entry-form textarea, .date-input, .pet-name-form input {
+    border-color: #cfdacf;
+    background: #fffefa;
+    color: #2e4d44;
+}
+.entry-form input:focus, .entry-form textarea:focus, .date-input:focus {
+    border-color: #387a63;
+    box-shadow: 0 0 0 4px #28684e1a;
+}
+.love-list li, .dedication-box, .music-entry, .gallery-item, .pet-question-card,
+.house-riddle-card, .store-inventory-section, .store-wallet {
+    border-color: #e3ceab;
+    background: linear-gradient(140deg, #fffcf8, #fcf1dd);
+}
+.love-list li:nth-child(even) { background: #edf5ee; border-left-color: var(--pine); }
+.timer-container {
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+    margin: 15px 0 0;
+}
+.timer-box, .reunion-timer .timer-box {
+    box-sizing: border-box;
+    min-width: 0;
+    flex: 1 1 0;
+    max-width: 110px;
+    padding: 12px 2px;
+    text-align: center;
+    border: 1px solid #124a3b;
+    color: #fff6d9;
+    background: linear-gradient(172deg,#236550, #17493f);
+    box-shadow: inset 0 0 0 4px #185443, inset 0 0 0 5px #e7c48566, 0 4px 6px #a7794b1c;
+}
+.timer-number, .reunion-timer .timer-number {
+    color: #fff6dc;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(1.4rem, 3vw, 2.1rem);
+}
+.timer-label { color: #ffdfa0; font-size: .69rem; letter-spacing: .06em; }
+.reunion-message, .timer-separator { color: var(--berry); }
+.reunion-card > h2 { margin-inline: 64px; }
+#tab1 > .card {
+    display: grid;
+    grid-template-columns: minmax(130px, 28%) 1fr;
+    grid-template-rows: auto auto auto;
+    align-content: center;
+    text-align: center;
+    column-gap: 36px;
+    padding: 42px 52px;
+}
+#tab1 .card > img {
+    grid-area: 1 / 1 / 4 / 2;
+    align-self: center;
+    box-sizing: border-box;
+    margin: 0 auto !important;
+    border: 9px solid #fff;
+    border-bottom-width: 23px;
+    border-radius: 3px !important;
+    transform: rotate(-5deg);
+    box-shadow: 0 4px 15px #6549333d;
+}
+#tab1 .card > h2 {
+    align-self: end;
+    margin: 0;
+    font-size: clamp(1.55rem, 2.4vw, 2rem);
+}
+#tab1 .card > p {
+    align-self: center;
+    font-size: .94rem;
+    margin: 8px auto;
+    max-width: 420px;
+    color: #56645b;
+}
+#tab1 .timer-container { align-self: start; }
+#tab1 .winter-holly { top: 9px; left: 28px; z-index: 1; transform: rotate(-18deg); }
+
+/* El árbol, el jardín y las luces se superponen sólo a superficies decorativas. */
+.pet-home, .pet-care, .store-product-outfit, .store-product-scene {
+    background: linear-gradient(145deg, #fffefa, #e6f3ed);
+    border-color: #d3decc;
+}
+.store-product-accessory, .store-product-food {
+    background: linear-gradient(145deg, #fffefa, #fbe7da);
+    border-color: #eed5ba;
+}
+.store-product-card p { color: #625845; }
+.store-product-action:not(:disabled), .store-filter-btn:not(.is-active) { color: var(--berry); border-color: #e5c5b0; }
+.store-wallet-icon, .house-roof-scene { background: linear-gradient(135deg,#a63041,#821e35); }
+.store-wallet-sparkle { color: #bd7621; }
+.store-preview-top .store-price { color: #744518; background: #ffefc8; }
+.pet-home #pet-figure { box-shadow: 0 0 0 4px white, 0 0 0 6px #ceaf6e; }
+.pet-home #pet-figure::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: url(luces.svg) center top / 79% auto repeat-x;
+    z-index: 0;
+}
+.pet-home #pet-figure > svg:not(.pet-snow-landscape) { position: relative; z-index: 1; }
+.garden-landscape {
+    border-color: white;
+    background: linear-gradient(#286172,#8fbfc8 123px, #e9f7f2 155px, #a9ccc3 310px, #89bfb0);
+}
+.garden-fir { position: absolute; z-index: 2; left: 3%; top: 4px; width: min(36%, 136px); height: 166px; pointer-events: none; }
+.garden-landscape::before, .garden-hill { background: linear-gradient(#fffdf1,#90c4be); }
+.garden-sun { background: #fff1bd; box-shadow: 0 0 34px #ffefa7b0; }
+.garden-sun::before, .garden-butterfly { display: none; }
+.garden-cloud { opacity: .55; }
+.garden-cloud-one { left: 32%; }
+.garden-fence { border-color: #fff9e8; }
+.garden-path, .garden-landscape::after { background: #dfede7; }
+.house-facade-art #cottage-sky stop:first-child { stop-color: #225b6a; }
+.house-facade-art #cottage-sky stop:last-child { stop-color: #9fcbd2; }
+.house-facade-art > path[fill="#b2dca0"] { fill: #c1dee0; }
+.house-facade-art > path[fill="#83c184"] { fill: #f4fcf8; }
+.house-facade-art > path[fill="#e9d4ad"] { fill: #bfd5d9; }
+
+@media (max-width: 1120px) {
+    .winter-tree, .winter-cottage { width: 19vw; bottom: 2%; }
+    .tab-menu { gap: 8px; }
+    .tab-btn { padding: 10px 13px; }
+}
+@media (max-width: 880px) {
+    .winter-tree, .winter-cottage { display: none; }
+    .winter-forest .hills { width: 100%; }
+    .winter-forest .hills + .hills { display: none; }
+    .winter-forest { height: 36vw; }
+    #tab1 > .card { padding: 32px; column-gap: 24px; }
+    .timer-container { gap: 4px; }
+    .timer-label { letter-spacing: .02em; font-size: .63rem; }
+    .timer-separator { font-size: 1.25rem; }
+}
+@media (max-width: 700px) {
+    body { padding: 0 12px 42px; }
+    body > header { padding-top: 60px; margin-bottom: 16px; }
+    header::before { inset-inline: -12px; background-size: 290px auto; }
+    header h1 { font-size: clamp(2.3rem, 10.8vw, 3.6rem); }
+    .winter-greeting { font-size: clamp(.79rem, 3.4vw, .95rem); margin: 5px 0 9px; }
+    .tab-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 9px; gap: 7px; margin-bottom: 19px; }
+    .tab-btn { padding: 6px; font-size: clamp(.72rem, 3.13vw, .85rem); line-height: 1.25; min-height: 42px; }
+    .tab-btn:last-child { grid-column: 1 / -1; }
+    .tab-content > .card { padding: 26px 19px; border-radius: 18px; }
+    .winter-holly { width: 68px; height: 41px; right: 10px; top: 8px; }
+    .card > h2 { margin-right: 42px; font-size: 1.31rem; }
+    .reunion-card > h2 { margin-inline: 10px; }
+    .section-kicker { margin-right: 53px; }
+    #tab1 > .card { grid-template-columns: 100%; grid-template-rows: repeat(4, auto); padding: 25px 18px 28px; }
+    #tab1 .card > h2 { align-self: center; margin-top: 6px; font-size: clamp(1.15rem, 5.6vw, 1.5rem); }
+    #tab1 .card > p { font-size: .84rem; margin: 7px auto 12px; }
+    #tab1 .card > img { grid-area: 3 / 1; max-width: min(44%, 140px) !important; transform: rotate(-4deg); border-width: 6px 6px 16px; }
+    #tab1 .timer-container { grid-row: 4; }
+    .winter-photo-tree, .winter-photo-cottage {
+        display: block;
+        grid-area: 3 / 1;
+        align-self: end;
+        width: min(30%, 145px);
+        height: auto;
+        z-index: 1;
+    }
+    .winter-photo-tree { justify-self: start; aspect-ratio: 4 / 5; margin-left: -2%; }
+    .winter-photo-cottage { justify-self: end; aspect-ratio: 12 / 11; margin-right: -2%; }
+    #tab1 .winter-holly { left: 7px; top: 4px; width: 62px; }
+    .timer-container { gap: 3px; margin-top: 20px; }
+    .timer-box, .reunion-timer .timer-box { border-radius: 9px; padding: 10px 1px; }
+    .timer-number, .reunion-timer .timer-number { font-size: clamp(1.08rem, 5.3vw, 1.6rem); }
+    .timer-label { font-size: clamp(.5rem, 2.06vw, .67rem); letter-spacing: 0; }
+    .timer-separator { font-size: 1rem; }
+    .garden-fir { height: 160px; }
+    .garden-cloud-two { left: 45%; }
+}
